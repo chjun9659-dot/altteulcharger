@@ -862,7 +862,7 @@ tbody tr.expanded td{background:#f7f7f5}
         </div>
         <div class="form-group"><label>매출액(원) *</label><input type="number" id="sl-amount" placeholder="0" min="0"></div>
         <div class="form-group"><label>충전량(kWh) <span style="color:var(--amber)">※ Wh 아님</span></label><input type="number" id="sl-kwh" placeholder="예) 5936.6" min="0" step="0.1"></div>
-        <div class="form-group full"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text)"><input type="checkbox" id="sl-promo" style="width:auto"> 프로모션(이벤트) 요금 적용 월 <span style="color:var(--muted);font-size:12px">— 임대료 '프로모션 매출 제외' 단지는 이 매출을 빼고 계산</span></label></div>
+        <div class="form-group full"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text)"><input type="checkbox" id="sl-promo" style="width:auto"> 이벤트(프로모션) 기간 매출 <span style="color:var(--muted);font-size:12px">— 임대료 산정에서 제외됩니다. 이벤트가 월 중간에 끝나면 이벤트 기간분과 정상요금 기간분을 <b>2건으로 나눠</b> 등록하세요</span></label></div>
         <div class="form-group full"><label>비고</label><input type="text" id="sl-note" placeholder="특이사항..."></div>
       </div>
     </div>
@@ -881,7 +881,7 @@ tbody tr.expanded td{background:#f7f7f5}
         <div class="form-group"><label>연월</label><input type="text" id="sl-edit-ym" readonly style="background:var(--bg)"></div>
         <div class="form-group"><label>매출액(원) *</label><input type="number" id="sl-edit-amount" min="0"></div>
         <div class="form-group"><label>충전량(kWh) <span style="color:var(--amber)">※ Wh 아님</span></label><input type="number" id="sl-edit-kwh" min="0" step="0.1"></div>
-        <div class="form-group full"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text)"><input type="checkbox" id="sl-edit-promo" style="width:auto"> 프로모션(이벤트) 요금 적용 월 <span style="color:var(--muted);font-size:12px">— 임대료 '프로모션 매출 제외' 단지는 이 매출을 빼고 계산</span></label></div>
+        <div class="form-group full"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--text)"><input type="checkbox" id="sl-edit-promo" style="width:auto"> 이벤트(프로모션) 기간 매출 <span style="color:var(--muted);font-size:12px">— 임대료 산정에서 제외됩니다. 이벤트가 월 중간에 끝나면 이벤트 기간분과 정상요금 기간분을 <b>2건으로 나눠</b> 등록하세요</span></label></div>
         <div class="form-group full"><label>비고</label><input type="text" id="sl-edit-note"></div>
       </div>
     </div>
@@ -2814,12 +2814,12 @@ function buildStatementHtml(cond, s, e, c, no, issue, due){
   const period=s===e?s.replace('-','.'):`${s.replace('-','.')} ~ ${e.replace('-','.')}`;
   const ruleTxt=`월 기준금액(${c.basis}${c.basis==='공급가액'?' = 결제총액 ÷ 1.1':''}) × ${(c.rate*100).toFixed(1)}%`
     + (c.minR>0?`와 월 최소임대료 ${won(c.minR)}원 중 큰 금액`:'')
-    + (c.pinc==='제외'?', 프로모션 매출 제외':'') + ' (원 미만 절사) · 부가세 = 임대료 ÷ 11';
+    + (c.pinc==='제외'?', 이벤트 기간 매출은 임대료 산정 제외':'') + ' (원 미만 절사) · 부가세 = 임대료 ÷ 11';
   const monthRows=c.months.map(m=>`<tr>
       <td class="c">${m.ym.replace('-','.')}</td><td class="r">${m.kwh?Number(m.kwh).toLocaleString('ko-KR',{maximumFractionDigits:1}):'-'}</td>
       <td class="r">${won(m.pay)}</td><td class="r">${won(m.base)}</td><td class="r">${won(m.calc)}</td>
       <td class="c red">${m.minApplied?'적용':''}</td><td class="r b">${won(m.rent)}</td>
-      <td class="c small">${!m.hasData?'매출 미입력':m.promo>0?(c.pinc==='제외'?'프로모션 '+won(m.promo)+'원 제외':'프로모션 포함'):''}</td></tr>`).join('');
+      <td class="c small">${!m.hasData?'매출 미입력':m.promo>0?(c.pinc==='제외'?'이벤트 기간 매출 '+won(m.promo)+'원 · 임대료 산정 제외':'이벤트 기간 매출 포함'):''}</td></tr>`).join('');
   const chList=chargers.length?chargers.map(r=>`<span class="chip">${H(r[5]||'')}${r[6]?' '+H(r[6])+'번':''} · ${H(r[0])}</span>`).join(''):'';
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>${H(title)}</title>
 <style>
@@ -2873,7 +2873,7 @@ th{background:#1B3A4B;color:#fff;font-weight:600;font-size:10px}
 <table class="sum">
  <tr><td class="k">총 충전량 (kWh)</td><td class="r">${Number(c.kwh||0).toLocaleString('ko-KR',{maximumFractionDigits:1})}</td></tr>
  <tr><td class="k">총 충전금액 (이용자 결제총액, 부가세 포함)</td><td class="r">${won(c.pay)}원</td></tr>
- <tr><td class="k">임대료 산정 기준금액 (${H(c.basis)}${c.pinc==='제외'?', 프로모션 매출 제외':''})</td><td class="r">${won(c.base)}원</td></tr>
+ <tr><td class="k">임대료 산정 기준금액 (${H(c.basis)}${c.pinc==='제외'?', 이벤트 기간 매출 제외':''})</td><td class="r">${won(c.base)}원</td></tr>
  <tr><td class="k">임대료율 (부가세 포함)</td><td class="r">${(c.rate*100).toFixed(1)}%</td></tr>
  <tr><td class="k">월 최소임대료</td><td class="r">${c.minR>0?won(c.minR)+'원':'없음'}</td></tr>
  <tr class="hl"><td class="b">지급 임대료 (합계, 부가세 포함)</td><td class="r v">${won(c.total)}원</td></tr>
