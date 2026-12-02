@@ -585,7 +585,6 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
       <div class="nav-dropdown-menu" id="dropdownMenu">
-        <a href="#invest" onclick="closeDropdown();closeMenu()">📈 투자자 모집</a>
         <a href="#partner" onclick="closeDropdown();closeMenu()">🤝 영업사 모집</a>
       </div>
     </li>
@@ -830,98 +829,6 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
   </div>
 </section>
 
-<!-- INVEST -->
-<section id="invest">
-  <div class="invest-inner">
-    <!-- 상단: 타이틀 + 설명 (중앙 정렬) -->
-    <div class="invest-header fade-up">
-      <div class="section-label" style="color:var(--teal)">투자자 모집</div>
-      <h2 class="section-title" style="color:#fff">알뜰차저와 함께<br>수익을 만들어가세요</h2>
-      <p style="font-size:16px;color:rgba(255,255,255,0.65);line-height:1.9;max-width:600px;margin:0 auto">공동주택 전기차 충전 시장은 지금 가장 빠르게 성장하는 인프라 분야입니다.<br>알뜰차저는 저렴한 요금과 특허 기술로 시장을 선점하고 있습니다.</p>
-    </div>
-
-    <!-- 통계 바 -->
-    <div class="invest-stats fade-up">
-      <div class="invest-stat-item">
-        <div class="invest-stat-num">265<span>원/kWh</span></div>
-        <div class="invest-stat-lbl">업계 최저 수준 충전요금</div>
-      </div>
-      <div class="invest-stat-divider"></div>
-      <div class="invest-stat-item">
-        <div class="invest-stat-num">17<span>개</span></div>
-        <div class="invest-stat-lbl">전국 지사 네트워크</div>
-      </div>
-      <div class="invest-stat-divider"></div>
-      <div class="invest-stat-item">
-        <div class="invest-stat-num">100<span>%</span></div>
-        <div class="invest-stat-lbl">무상 유지보수 보장</div>
-      </div>
-      <div class="invest-stat-divider"></div>
-      <div class="invest-stat-item">
-        <div class="invest-stat-num">24<span>h</span></div>
-        <div class="invest-stat-lbl">365일 원격 관제 운영</div>
-      </div>
-    </div>
-
-    <!-- 하단: 카드 3개 + CTA -->
-    <div class="invest-grid fade-up">
-      <div class="invest-highlights">
-        <p style="font-size:15px;color:rgba(255,255,255,0.6);line-height:1.8;margin-bottom:1.5rem">전기차 충전 인프라 시장의 성장과 함께,<br>알뜰차저의 두 가지 핵심 경쟁력으로<br>안정적인 수익 구조를 만들어 드립니다.</p>
-        <div class="invest-item">
-          <div class="invest-icon">📈</div>
-          <div>
-            <div class="invest-item-title">안정적인 수익 구조</div>
-            <div class="invest-item-desc">충전기 설치 후 장기 운영 수익 모델 — 월정액 운영 수익 + 충전 수수료 수익 공유</div>
-          </div>
-        </div>
-        <div class="invest-item">
-          <div class="invest-icon">🛡️</div>
-          <div>
-            <div class="invest-item-title">차별화된 특허 기술 보유</div>
-            <div class="invest-item-desc">i-sensor 전기차 배터리 화재예방 시스템 — 국내 유일 특허 기술로 경쟁사 대비 강력한 우위</div>
-          </div>
-        </div>
-        <div class="invest-item">
-          <div class="invest-icon">🏢</div>
-          <div>
-            <div class="invest-item-title">전국 17개 지사 네트워크</div>
-            <div class="invest-item-desc">전국 영업망과 시공 역량을 갖춘 실행력 있는 팀과 함께하는 투자</div>
-          </div>
-        </div>
-      </div>
-      <div class="invest-cta-box">
-        <h3>투자 문의하기</h3>
-        <p>사업계획서 및 투자 조건에 대해 상세히 안내해 드립니다.</p>
-        <div class="partner-form-grid">
-          <div class="form-group"><label>성함</label><input type="text" id="inv-name" placeholder="홍길동"></div>
-          <div class="form-group"><label>연락처</label><input type="tel" id="inv-phone" placeholder="010-0000-0000"></div>
-          <div class="form-group"><label>이메일</label><input type="email" id="inv-email" placeholder="example@email.com"></div>
-          <div class="form-group"><label>투자 가능 규모</label>
-            <select id="inv-amount">
-              <option value="">선택해 주세요</option>
-              <option>1천만원 미만</option>
-              <option>1천만원 ~ 5천만원</option>
-              <option>5천만원 ~ 1억원</option>
-              <option>1억원 이상</option>
-              <option>협의 후 결정</option>
-            </select>
-          </div>
-          <div class="form-group full"><label>문의 내용</label><textarea id="inv-message" placeholder="투자 관련 문의사항을 자유롭게 작성해 주세요." style="min-height:80px;resize:vertical"></textarea></div>
-          <div class="form-group full" style="margin-top:.25rem">
-            <label class="privacy-check-label privacy-check-dark">
-              <input type="checkbox" id="invPrivacy">
-              <span><a href="#" onclick="openPrivacy(event)" style="color:var(--accent)">개인정보 수집·이용</a>에 동의합니다. <span style="color:#ff8a8a">*필수</span></span>
-            </label>
-          </div>
-        </div>
-        <button class="btn-invest" id="invSubmitBtn" onclick="submitInvest()" style="margin-top:1rem;width:100%">투자 상담 신청 →</button>
-        <div id="invFormMsg" style="margin-top:.75rem;font-size:13px;text-align:center;display:none;"></div>
-        <p style="margin-top:1rem;font-size:12px;color:rgba(255,255,255,0.35)">📞 1577-8612 · 비밀 유지 보장</p>
-      </div>
-    </div>
-  </div>
-</section>
-
 <!-- MOU 협력사 -->
 <section id="mou" style="background:#f5f8f5;padding:5rem 2rem">
   <div style="max-width:1100px;margin:0 auto">
@@ -1115,7 +1022,7 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
       <p class="footer-desc">공동주택 전문 전기차 충전 인프라 운영 브랜드. 더 저렴하게, 더 편리하게, 더 안전하게.</p>
     </div>
     <div class="footer-links"><h4>서비스</h4><ul><li><a href="#product">충전기 소개</a></li><li><a href="#services">충전기 설치</a></li><li><a href="#isensor">i-sensor 화재예방</a></li><li><a href="#gallery">시공 사례</a></li></ul></div>
-    <div class="footer-links"><h4>파트너십</h4><ul><li><a href="#invest">투자자 모집</a></li><li><a href="#partner">영업사 모집</a></li></ul></div>
+    <div class="footer-links"><h4>파트너십</h4><ul><li><a href="#partner">영업사 모집</a></li></ul></div>
     <div class="footer-links"><h4>입주민 · 설치</h4><ul><li><a href="#residents">입주민 혜택</a></li><li><a href="#contact">설치 문의</a></li></ul></div>
     <div class="footer-links"><h4>회사</h4><ul><li><a href="#about">회사 소개</a></li><li><a href="#why">선택 이유</a></li></ul></div>
   </div>
@@ -1165,7 +1072,7 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
       <ul style="padding-left:1.2rem;display:flex;flex-direction:column;gap:.4rem">
         <li><strong>"서비스"</strong>란 회사가 제공하는 홈페이지 및 전기차 충전 관련 정보 제공, 설치 문의 접수 등 일체의 서비스를 말합니다.</li>
         <li><strong>"이용자"</strong>란 본 약관에 동의하고 서비스를 이용하는 자를 말합니다.</li>
-        <li><strong>"문의"</strong>란 이용자가 홈페이지 내 양식을 통해 회사에 제출하는 설치 문의, 투자 문의, 영업사 문의 등을 말합니다.</li>
+        <li><strong>"문의"</strong>란 이용자가 홈페이지 내 양식을 통해 회사에 제출하는 설치 문의, 영업사 문의 등을 말합니다.</li>
       </ul>
 
       <h3 style="font-size:15px;font-weight:700;color:var(--navy);margin:1.5rem 0 .5rem">제3조 (약관의 효력 및 변경)</h3>
@@ -1177,7 +1084,7 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
 
       <h3 style="font-size:15px;font-weight:700;color:var(--navy);margin:1.5rem 0 .5rem">제4조 (서비스의 제공)</h3>
       <ul style="padding-left:1.2rem;display:flex;flex-direction:column;gap:.4rem">
-        <li>회사는 전기차 충전 인프라 관련 정보 제공, 설치 문의 접수, 투자자 모집, 영업사 모집 등의 서비스를 제공합니다.</li>
+        <li>회사는 전기차 충전 인프라 관련 정보 제공, 설치 문의 접수, 영업사 모집 등의 서비스를 제공합니다.</li>
         <li>서비스는 연중무휴 24시간 제공을 원칙으로 하나, 시스템 점검·장애·천재지변 등의 사유로 일시 중단될 수 있습니다.</li>
         <li>회사는 서비스의 내용을 변경하거나 종료할 수 있으며, 이 경우 사전에 홈페이지를 통해 공지합니다.</li>
       </ul>
@@ -1234,7 +1141,7 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
       <p style="color:var(--gray600);margin-bottom:1.5rem">주식회사 알뜰에너지솔루션(이하 "회사")은 정보주체의 개인정보를 중요시하며, 「개인정보보호법」 등 관련 법령을 준수합니다. 본 방침은 2026년 1월 1일부터 시행됩니다.</p>
 
       <h3 style="font-size:15px;font-weight:700;color:var(--navy);margin:1.5rem 0 .5rem">제1조 수집하는 개인정보 항목 및 수집 방법</h3>
-      <p>회사는 설치 문의, 투자자 모집, 영업사 모집 서비스 제공을 위해 아래와 같은 개인정보를 수집합니다.</p>
+      <p>회사는 설치 문의, 영업사 모집 서비스 제공을 위해 아래와 같은 개인정보를 수집합니다.</p>
       <table style="width:100%;border-collapse:collapse;margin-top:.75rem;font-size:13px">
         <thead><tr style="background:var(--gray100)">
           <th style="padding:.6rem .8rem;border:1px solid var(--gray200);text-align:left">구분</th>
@@ -1243,7 +1150,6 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
         </tr></thead>
         <tbody>
           <tr><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">설치 문의</td><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">단지명, 담당자 성함, 연락처, 이메일, 세대수, 문의내용</td><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">홈페이지 문의 폼</td></tr>
-          <tr><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">투자자 문의</td><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">성함, 연락처, 이메일, 투자 가능 규모, 문의내용</td><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">홈페이지 문의 폼</td></tr>
           <tr><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">영업사 문의</td><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">회사명/성함, 연락처, 이메일, 영업 지역, 문의내용</td><td style="padding:.6rem .8rem;border:1px solid var(--gray200)">홈페이지 문의 폼</td></tr>
         </tbody>
       </table>
@@ -1251,7 +1157,6 @@ footer{background:var(--navy-dark);padding:3rem;border-top:1px solid rgba(255,25
       <h3 style="font-size:15px;font-weight:700;color:var(--navy);margin:1.5rem 0 .5rem">제2조 개인정보의 수집 및 이용 목적</h3>
       <ul style="padding-left:1.2rem;display:flex;flex-direction:column;gap:.4rem">
         <li>설치 문의 접수 및 담당자 연락·상담</li>
-        <li>투자 상담 신청 접수 및 투자 관련 안내</li>
         <li>영업사 파트너십 신청 접수 및 관련 안내</li>
         <li>서비스 개선 및 고객 관리</li>
       </ul>
@@ -1412,26 +1317,6 @@ function sendToSheet(params, btnId, msgId, successText) {
     msg.style.color = "#2a8c6e";
     msg.textContent = "담당자가 빠르게 연락드리겠습니다. 감사합니다 😊";
   }, 3000);
-}
-
-function submitInvest() {
-  var name    = document.getElementById("inv-name").value.trim();
-  var phone   = document.getElementById("inv-phone").value.trim();
-  var email   = document.getElementById("inv-email").value.trim();
-  var amount  = document.getElementById("inv-amount").value;
-  var message = document.getElementById("inv-message").value.trim();
-  var msg     = document.getElementById("invFormMsg");
-
-  if (!name || !phone) {
-    msg.style.display = "block"; msg.style.color = "#e63946";
-    msg.textContent = "성함과 연락처는 필수 입력 항목입니다."; return;
-  }
-  if (!document.getElementById("invPrivacy").checked) {
-    msg.style.display = "block"; msg.style.color = "#e63946";
-    msg.textContent = "개인정보 수집·이용에 동의해 주세요."; return;
-  }
-  sendToSheet({ sheet:"투자자문의", name:name, phone:phone, email:email, amount:amount, message:message },
-    "invSubmitBtn", "invFormMsg", "투자 상담 신청 완료!");
 }
 
 function submitPartner() {
