@@ -2174,6 +2174,7 @@ const STARKOFF_START_YM = '2026-12';           // 자동 입력 시작월 (이�
 const STARKOFF_TAG = '스타코프 자동';
 const STARKOFF_MAP_KEY = 'altteul_starkoff_map'; // 스타코프 지점명 → ERP 단지명 수동 매칭 저장
 let skGroups = [];
+let skRows = [];   // 마지막으로 읽은 엑셀 행 (단지 매칭 변경 시 재계산용)
 
 // 단지명 비교용 정규화: '(완속충전기)' 같은 꼬리표와 공백 제거
 function skNorm(name){ return String(name||'').replace(/\([^)]*충전기\)/g,'').replace(/\s+/g,'').trim(); }
@@ -2216,6 +2217,7 @@ function readStarkoffFile(input){
 
 // 엑셀 행 → 단지·연월·구분별 합계
 function skBuild(rows){
+  skRows=rows;
   const head=(rows[0]||[]).map(h=>String(h).trim());
   const col=k=>head.findIndex(h=>h.indexOf(k)===0);
   const iNo=col('충전 번호'), iSite=col('설치 지점'), iStart=col('충전 시작'), iEnd=col('충전 종료'), iKwh=col('전력량'), iFee=col('요금');
@@ -2300,10 +2302,9 @@ function skSetMatch(i,val){
   const site=skGroups[i].site, m=skLoadMap();
   if(val) m[site]=val; else delete m[site];
   skSaveMap(m);
-  skGroups.forEach(x=>{ if(x.site===site) x.erp=val; });
-  // 매칭이 바뀌면 이벤트 분리도 다시 계산해야 하므로 파일을 다시 읽도록 안내
-  skRender();
-  showToast('매칭 저장됨 — 이벤트 단지라면 파일을 다시 선택해 주세요');
+  // 매칭이 바뀌면 그 단지의 이벤트 기간으로 이벤트분/정상분을 다시 계산
+  skBuild(skRows);
+  showToast('매칭 저장됨 — 다음부터 자동으로 연결됩니다');
 }
 
 // 매출실적 시트에 순서대로 저장 (요청마다 동기화하지 않고 마지막에 한 번)
