@@ -506,6 +506,7 @@ tbody tr.expanded td{background:#f7f7f5}
         <select class="filter" id="sales-month-filter" onchange="renderContracts()">
         </select>
         <button class="btn ml-auto" onclick="exportSalesCSV()">↓ CSV 내보내기</button>
+        <button class="btn" onclick="openStarkoffImport()">📥 스타코프 불러오기</button>
         <button class="btn btn-primary" onclick="openModal('modal-sales')">+ 매출 입력</button>
       </div>
       <div class="page-content">
@@ -841,6 +842,28 @@ tbody tr.expanded td{background:#f7f7f5}
       </div>
     </div>
     <div class="form-actions"><button class="btn" onclick="closeModal('modal-as')">취소</button><button class="btn btn-primary" onclick="submitAS()">접수</button></div>
+  </div>
+</div>
+
+<!-- 모달: 스타코프 충전내역 불러오기 -->
+<div class="modal-bg" id="modal-starkoff" onclick="closeModalBg(event,'modal-starkoff')">
+  <div class="modal" style="max-width:900px;width:95%">
+    <div class="modal-head"><span class="modal-title">📥 스타코프 충전내역 불러오기</span><button class="modal-close" onclick="closeModal('modal-starkoff')">✕</button></div>
+    <div class="modal-body">
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:10px">
+        스타코프 파트너 사이트 <b>충전서비스 내역 → 엑셀 다운로드</b> 파일(charges_YYYYMMDD.xlsx)을 선택하세요.<br>
+        · 충전 <b>시작일 기준</b>으로 단지별·월별 합산 · 충전 중인 건(종료시간 없음)은 제외<br>
+        · 이벤트 적용 단지는 단지관리의 이벤트 기간으로 <b>이벤트분/정상분 자동 분리</b><br>
+        · <span id="sk-start-label"></span>부터 반영 · 같은 달을 다시 불러오면 자동 입력분만 갱신 (손으로 입력한 달은 건너뜀)
+      </div>
+      <input type="file" id="sk-file" accept=".xlsx,.xls" onchange="readStarkoffFile(this)">
+      <div id="sk-summary" style="margin-top:12px;font-size:13px"></div>
+      <div class="table-wrap" style="margin-top:8px;max-height:420px;overflow:auto">
+        <table><thead><tr><th>스타코프 설치지점</th><th>ERP 단지</th><th>연월</th><th>구분</th><th style="text-align:right">건수</th><th style="text-align:right">충전량(kWh)</th><th style="text-align:right">매출액(원)</th><th>처리</th></tr></thead>
+        <tbody id="sk-table"><tr><td colspan="8" style="text-align:center;padding:20px;color:var(--muted)">파일을 선택하면 미리보기가 표시됩니다</td></tr></tbody></table>
+      </div>
+    </div>
+    <div class="form-actions"><button class="btn" onclick="closeModal('modal-starkoff')">취소</button><button class="btn btn-primary" id="sk-save" onclick="saveStarkoffImport()" disabled>ERP에 반영</button></div>
   </div>
 </div>
 
@@ -2139,6 +2162,183 @@ function submitSalesEdit() {
   gasPost({action:'updateRow', sheet:'sales', index:idx, data:data}, ()=>{
     closeModal('modal-sales-edit'); showToast('수정 완료');
   });
+}
+
+/* ===================== 스타코프 충전내역 불러오기 ===================== */
+// 스타코프 파트너 사이트에서 받은 엑셀(충전내역)을 읽어 매출실적 시트에 단지별·월별로 자동 입력한다.
+// - 월 기준: 충전 시작일 / 충전 중인 건(종료시간 없음, 요금 0) 제외
+// - 이벤트 적용 단지: 단지 시트의 개통일~이벤트종료일 사이 시작 건은 프로모션(Y)으로 따로 합산
+// - 자동 입력 행은 비고가 '스타코프 자동'으로 시작 → 재실행 시 같은 단지·연월·구분 행을 갱신
+// - 같은 단지·연월에 손으로 입력한 행이 있으면 그 달은 건너뜀 (중복 방지)
+const STARKOFF_START_YM = '2026-12';           // 자동 입력 시작월 (이전 달은 손 입력분 유지)
+const STARKOFF_TAG = '스타코프 자동';
+const STARKOFF_MAP_KEY = 'altteul_starkoff_map'; // 스타코프 지점명 → ERP 단지명 수동 매칭 저장
+let skGroups = [];
+
+// 단지명 비교용 정규화: '(완속충전기)' 같은 꼬리표와 공백 제거
+function skNorm(name){ return String(name||'').replace(/\([^)]*충전기\)/g,'').replace(/\s+/g,'').trim(); }
+function skLoadMap(){ try { return JSON.parse(localStorage.getItem(STARKOFF_MAP_KEY)||'{}'); } catch(e){ return {}; } }
+function skSaveMap(m){ try { localStorage.setItem(STARKOFF_MAP_KEY, JSON.stringify(m)); } catch(e){} }
+
+// 엑셀 라이브러리(SheetJS)는 필요할 때만 불러옴
+function skLoadLib(cb){
+  if(window.XLSX) return cb();
+  const sc=document.createElement('script');
+  sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  sc.onload=cb; sc.onerror=()=>showToast('엑셀 읽기 도구를 불러오지 못했습니다 (인터넷 연결 확인)');
+  document.head.appendChild(sc);
+}
+
+function openStarkoffImport(){
+  skGroups=[];
+  document.getElementById('sk-file').value='';
+  document.getElementById('sk-summary').innerHTML='';
+  document.getElementById('sk-start-label').textContent=STARKOFF_START_YM.replace('-','년 ')+'월분';
+  document.getElementById('sk-table').innerHTML='<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--muted)">파일을 선택하면 미리보기가 표시됩니다</td></tr>';
+  document.getElementById('sk-save').disabled=true;
+  openModal('modal-starkoff');
+}
+
+function readStarkoffFile(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  skLoadLib(()=>{
+    const rd=new FileReader();
+    rd.onload=e=>{
+      try {
+        const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+        const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+        skBuild(rows);
+      } catch(err){ showToast('파일을 읽을 수 없습니다: '+err.message); }
+    };
+    rd.readAsArrayBuffer(f);
+  });
+}
+
+// 엑셀 행 → 단지·연월·구분별 합계
+function skBuild(rows){
+  const head=(rows[0]||[]).map(h=>String(h).trim());
+  const col=k=>head.findIndex(h=>h.indexOf(k)===0);
+  const iNo=col('충전 번호'), iSite=col('설치 지점'), iStart=col('충전 시작'), iEnd=col('충전 종료'), iKwh=col('전력량'), iFee=col('요금');
+  if([iNo,iSite,iStart,iEnd,iKwh,iFee].some(i=>i<0)){ showToast('스타코프 충전내역 엑셀 형식이 아닙니다 (컬럼 확인)'); return; }
+
+  const seen=new Set(); let total=0, running=0, before=0, dup=0;
+  const agg={};
+  rows.slice(1).forEach(r=>{
+    const no=String(r[iNo]).trim(); if(!no) return;
+    total++;
+    if(seen.has(no)){ dup++; return; } seen.add(no);
+    const start=String(r[iStart]).trim(), end=String(r[iEnd]).trim();
+    if(!end){ running++; return; }                       // 충전 중 → 다음 달 파일에서 반영
+    const ym=start.substring(0,7), day=start.substring(0,10);
+    if(ym<STARKOFF_START_YM){ before++; return; }
+    const site=String(r[iSite]).trim();
+    const key=site+'|'+ym+'|'+day;                       // 이벤트 분리를 위해 일자까지 보관 후 아래에서 묶음
+    if(!agg[key]) agg[key]={site,ym,day,cnt:0,kwh:0,fee:0};
+    agg[key].cnt++; agg[key].kwh+=Number(r[iKwh])||0; agg[key].fee+=Number(r[iFee])||0;
+  });
+
+  // ERP 단지 매칭
+  const map=skLoadMap();
+  const erpNames=(DB.complexes||[]).map(c=>String(c[0]||'')).filter(Boolean);
+  const byNorm={}; erpNames.forEach(n=>byNorm[skNorm(n)]=n);
+  const matchOf=site=> map[site] && erpNames.includes(map[site]) ? map[site] : (byNorm[skNorm(site)]||'');
+
+  // 일자별 → 단지·연월·구분(이벤트/정상)으로 묶기
+  const g={};
+  Object.values(agg).forEach(a=>{
+    const erp=matchOf(a.site);
+    const cx=(DB.complexes||[]).find(c=>String(c[0])===erp);
+    let promo=false;
+    if(cx){ const ev=eventInfo(cx); if(ev.on && ev.start && ev.end && a.day>=ev.start && a.day<=ev.end) promo=true; }
+    const k=a.site+'|'+a.ym+'|'+(promo?'Y':'');
+    if(!g[k]) g[k]={site:a.site,erp,ym:a.ym,promo,cnt:0,kwh:0,fee:0};
+    g[k].cnt+=a.cnt; g[k].kwh+=a.kwh; g[k].fee+=a.fee;
+  });
+  skGroups=Object.values(g).sort((a,b)=>a.ym.localeCompare(b.ym)||a.site.localeCompare(b.site)||(a.promo?-1:1));
+
+  document.getElementById('sk-summary').innerHTML=
+    `엑셀 <b>${total.toLocaleString()}</b>건 · 반영 대상 <b>${skGroups.reduce((s,x)=>s+x.cnt,0).toLocaleString()}</b>건`
+    +` · <span style="color:var(--muted)">충전 중 제외 ${running}건 · ${STARKOFF_START_YM} 이전 ${before.toLocaleString()}건 제외${dup?' · 중복 '+dup+'건 제외':''}</span>`;
+  skRender();
+}
+
+// 각 묶음의 처리 방식 판단: 신규 / 갱신 / 건너뜀
+function skAction(x){
+  if(!x.erp) return {type:'skip', label:'⚠ 단지 선택 필요'};
+  const rows=(DB.sales||[]).map((r,i)=>({r,i})).filter(({r})=>String(r[0])===x.erp && toYM(r[1])===x.ym);
+  const manual=rows.filter(({r})=>String(r[4]||'').indexOf(STARKOFF_TAG)!==0);
+  if(manual.length) return {type:'skip', label:'건너뜀 (손 입력 있음)'};
+  const same=rows.find(({r})=>(String(r[6]||'').toUpperCase()==='Y')===x.promo);
+  if(same) return {type:'update', idx:same.i, label:'갱신'};
+  return {type:'add', label:'신규'};
+}
+
+function skRender(){
+  const erpNames=(DB.complexes||[]).map(c=>String(c[0]||'')).filter(Boolean);
+  const tb=document.getElementById('sk-table');
+  if(!skGroups.length){ tb.innerHTML='<tr><td colspan="8" style="text-align:center;padding:20px;color:var(--muted)">반영할 내역이 없습니다</td></tr>'; document.getElementById('sk-save').disabled=true; return; }
+  let n=0;
+  tb.innerHTML=skGroups.map((x,i)=>{
+    const a=skAction(x); if(a.type!=='skip') n++;
+    const opts='<option value="">단지 선택...</option>'+erpNames.map(nm=>`<option${nm===x.erp?' selected':''}>${escHtml(nm)}</option>`).join('');
+    const color=a.type==='skip'?'var(--red)':a.type==='update'?'var(--blue)':'var(--teal)';
+    return `<tr>
+      <td style="font-size:12px">${escHtml(x.site)}</td>
+      <td><select style="font-size:12px;padding:3px" onchange="skSetMatch(${i},this.value)">${opts}</select></td>
+      <td class="mono">${x.ym}</td>
+      <td>${x.promo?'<span class="badge badge-amber">이벤트</span>':'정상'}</td>
+      <td style="text-align:right">${x.cnt}</td>
+      <td style="text-align:right">${x.kwh.toFixed(1)}</td>
+      <td style="text-align:right">${won(Math.round(x.fee))}</td>
+      <td style="color:${color};font-size:12px;white-space:nowrap">${a.label}</td></tr>`;
+  }).join('');
+  document.getElementById('sk-save').disabled = n===0;
+}
+
+// 지점명이 ERP 단지명과 다를 때 수동 매칭 (다음부터 자동 적용)
+function skSetMatch(i,val){
+  const site=skGroups[i].site, m=skLoadMap();
+  if(val) m[site]=val; else delete m[site];
+  skSaveMap(m);
+  skGroups.forEach(x=>{ if(x.site===site) x.erp=val; });
+  // 매칭이 바뀌면 이벤트 분리도 다시 계산해야 하므로 파일을 다시 읽도록 안내
+  skRender();
+  showToast('매칭 저장됨 — 이벤트 단지라면 파일을 다시 선택해 주세요');
+}
+
+// 매출실적 시트에 순서대로 저장 (요청마다 동기화하지 않고 마지막에 한 번)
+function saveStarkoffImport(){
+  if(!GAS_URL){ showToast('먼저 설정에서 URL을 입력하세요'); return; }
+  const today=new Date().toISOString().substring(0,10);
+  const jobs=[];
+  skGroups.forEach(x=>{
+    const a=skAction(x); if(a.type==='skip') return;
+    const note=`${STARKOFF_TAG} (${x.cnt}건)`;
+    const kwh=Math.round(x.kwh*10)/10, fee=Math.round(x.fee);
+    if(a.type==='update'){
+      const r=DB.sales[a.idx];
+      jobs.push({action:'updateRow', sheet:'sales', index:a.idx, data:[x.erp, r[1], fee, kwh, note, r[5]||today, x.promo?'Y':'']});
+    } else {
+      jobs.push({action:'addSales', data:[x.erp, x.ym, fee, kwh, note, today, x.promo?'Y':'']});
+    }
+  });
+  if(!jobs.length){ showToast('반영할 항목이 없습니다'); return; }
+  const btn=document.getElementById('sk-save'); btn.disabled=true;
+  let done=0, fail=0;
+  const next=()=>{
+    if(!jobs.length){
+      btn.textContent='ERP에 반영';
+      closeModal('modal-starkoff');
+      showToast(`스타코프 매출 반영 완료: ${done}건${fail?' · 실패 '+fail+'건':''}`);
+      syncAll(); return;
+    }
+    const j=jobs.shift();
+    btn.textContent=`반영 중... (${done+fail+1})`;
+    fetch(GAS_URL,{method:'POST',body:JSON.stringify(j)}).then(r=>r.json())
+      .then(d=>{ if(d.ok) done++; else fail++; next(); })
+      .catch(()=>{ fail++; next(); });
+  };
+  next();
 }
 
 function exportSalesCSV() {
