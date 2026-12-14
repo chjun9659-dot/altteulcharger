@@ -2,6 +2,14 @@
   "blog": "https://blog.naver.com/chjun071900",
   "posts": [
     {
+      "title": "알뜰차저는 왜 만들어졌을까?",
+      "link": "https://blog.naver.com/chjun071900/224511265915",
+      "date": "2026.12.14",
+      "category": "알뜰차저 소개",
+      "summary": "안녕하세요, 아파트 전기차 충전 전문 알뜰차저입니다. 오늘은 조금 다른 이야기를 해 보려 합니다. 충전기 설치 방법이나 요금 이야기 대신, 알뜰차저가 왜 만들어졌…",
+      "thumb": "https://blogthumb.pstatic.net/MjAyNjEyMTBfNjgg/MDAxNzk2ODgzNDc0ODQ3.vZSWp8UV1XO-J83KC_cTQ3TQxbBxbFeGWR841dJZ_Nkg.ga8lDLHvzUhKrdb3ZWpH0A6T6lQXBJb24XyGsgFiNHkg.PNG/%3F%95%8C%3F%9C%B0%EC%B0%A8%EC%3F_%EB%B8%94%EB%A1%9C%EA%B7%3F_%EC%BB%A4%EB%B2%84.png?type=s3"
+    },
+    {
       "title": "아파트 화재감지 보조금, 우리 단지도 받을까?",
       "link": "https://blog.naver.com/chjun071900/224511462448",
       "date": "2026.12.12",
@@ -40,14 +48,6 @@
       "category": "주택.빌라 충전기",
       "summary": "안녕하세요, 전기차 충전 전문 알뜰차저입니다. 지난 글들에서 단독주택과 빌라 충전기 설치 방법을 알려 드렸는데요. 오늘은 실제로 구매를 결정하기 전에 꼭 확인하셔…",
       "thumb": "https://blogthumb.pstatic.net/MjAyNjEyMDJfODIg/MDAxNzk2MTgyMDcxNDE3.jjgq-BHS5NUR6dIUt31WAUYL8ws6MzhLYx-wWJDnVYcg.1akjGyLytLqbm-ffOtPOcQKFIu2jI1dNRiX0Jkx2ZK8g.PNG/%3F%95%8C%3F%9C%B0%EC%B0%A8%EC%3F_%EB%B8%94%EB%A1%9C%EA%B7%3F_%EC%BB%A4%EB%B2%84.png?type=s3"
-    },
-    {
-      "title": "아파트 충전 요금, 어떻게 정해질까?",
-      "link": "https://blog.naver.com/chjun071900/224497901711",
-      "date": "2026.11.30",
-      "category": "아파트 충전 가이드",
-      "summary": "안녕하세요, 아파트 전기차 충전 전문 알뜰차저입니다. 아파트에 충전기가 생기면 입주민분들이 가장 먼저 물어보시는 게 있습니다. \"그래서 충전하면 얼마 나와요?\" …",
-      "thumb": "https://blogthumb.pstatic.net/MjAyNjExMzBfMTQ3/MDAxNzk2MDAxNDg2NjU5.oCE4Nzo5OR46hApSMKJ-QN52x8FZ1GQC3NxuiN5CoYog.SSBcQsHwoHJYC1w9AE-ZsQ7ghHqHv9eJJqzpwkNH9c8g.PNG/%3F%95%8C%3F%9C%B0%EC%B0%A8%EC%3F_%EB%B8%94%EB%A1%9C%EA%B7%3F_%EC%BB%A4%EB%B2%84.png?type=s3"
     }
   ]
 }
