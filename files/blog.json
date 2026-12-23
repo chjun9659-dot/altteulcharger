@@ -2,6 +2,14 @@
   "blog": "https://blog.naver.com/chjun071900",
   "posts": [
     {
+      "title": "지하주차장 전기차 화재, 충전을자동으로 멈출 수 있을까?",
+      "link": "https://blog.naver.com/chjun071900/224520276485",
+      "date": "2026.12.23",
+      "category": "i-SENSOR 화재 안전",
+      "summary": "안녕하세요, 알뜰차저입니다. 지난 글에서 고장 난 채 방치된 충전기를 단지에서 어떻게 해결할 수 있는지 정리해 봤습니다. 그 글에서 방치된 충전기의 가장 큰 문제…",
+      "thumb": "https://blogthumb.pstatic.net/MjAyNjEyMTdfMTgx/MDAxNzk3NDg1NjAwNzE4.RAVAryaoY1GueKL4CNfjteIiipWuwWwMxtDm79P2CN4g.CKm2AQOL0sOmSGyylGbM3wn6rnIBYbeRWSYDpj5H0qcg.PNG/image.png?type=s3"
+    },
+    {
       "title": "고장 난 채 방치된 아파트 충전기, 해결법은?",
       "link": "https://blog.naver.com/chjun071900/224520247854",
       "date": "2026.12.21",
@@ -40,14 +48,6 @@
       "category": "계약만료가이드",
       "summary": "안녕하세요, 아파트 전기차 충전 전문 알뜰차저입니다. 지난 글에서 충전기 운영 계약이 끝나는 단지가 확인할 내용을 정리해 드렸는데요. 그 뒤로 이런 질문을 가장 …",
       "thumb": "https://blogthumb.pstatic.net/MjAyNjEyMTBfMTMy/MDAxNzk2ODgyMDU2NDYx.YZhCvAKgCRXZ62qkP7Y1mf5BOJXVuV3acJFjUFxU9X0g.9k8I1Og4H2waaFLhnvh8EHREg46UlS2VuU22NvUlR1wg.PNG/%3F%95%8C%3F%9C%B0%EC%B0%A8%EC%3F_%EB%B8%94%EB%A1%9C%EA%B7%3F_%EC%BB%A4%EB%B2%84.png?type=s3"
-    },
-    {
-      "title": "충전기 계약 끝난 아파트, 이제 어떻게?",
-      "link": "https://blog.naver.com/chjun071900/224508165781",
-      "date": "2026.12.08",
-      "category": "계약만료가이드",
-      "summary": "안녕하세요, 아파트 전기차 충전 전문 알뜰차저입니다. 시즌 1에서는 아파트와 주택에 충전기를 새로 설치하는 이야기를 주로 전해 드렸는데요. 시즌 2는 요즘 관리사…",
-      "thumb": "https://blogthumb.pstatic.net/MjAyNjEyMDhfMTA4/MDAxNzk2Njg5MDM5MTcz.yQLvcHOvoWy4Z5tDVwGg5qH8mtKEpjSN8YMSaIhM4hcg.4ri8sdmv3No1PZ_Uw7lQuWFl1RN5KfepD8cmeWbWCS8g.PNG/%3F%95%8C%3F%9C%B0%EC%B0%A8%EC%3F_%EB%B8%94%EB%A1%9C%EA%B7%3F_%EC%BB%A4%EB%B2%84.png?type=s3"
     }
   ]
 }
