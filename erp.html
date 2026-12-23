@@ -656,8 +656,8 @@ tbody tr.expanded td{background:#f7f7f5}
         <!-- 개통일: 계약기간(7년) 산정 기준일. 입력 시 계약만료일 자동 계산 -->
         <div class="form-group"><label>개통일</label><input type="date" id="c-activation-date" onchange="autoFillExpire('c');autoFillEventEnd('c')"></div>
         <div class="form-group"><label>계약 만료일</label><input type="date" id="c-expire"></div>
-        <!-- 이벤트(3개월): 개통일 = 시작일, 종료일 = 개통일+3개월-1일 자동 계산 (수동 수정 가능) -->
-        <div class="form-group"><label>🎉 이벤트 (3개월)</label>
+        <!-- 이벤트: 개통일 = 시작일, 종료일 = 개통일+N개월-1일 자동 계산 (N = 이벤트 기간, 단지 시트 S열 '이벤트개월', 비어 있으면 3개월). 종료일 수동 수정 가능 -->
+        <div class="form-group"><label>🎉 이벤트</label>
           <div style="display:flex;gap:12px;margin-top:4px">
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;cursor:pointer">
               <input type="radio" name="c-event-radio" id="c-event-yes" value="적용" checked onchange="toggleEventInput('c')"> 적용
@@ -665,6 +665,12 @@ tbody tr.expanded td{background:#f7f7f5}
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;cursor:pointer">
               <input type="radio" name="c-event-radio" id="c-event-no" value="미적용" onchange="toggleEventInput('c')"> 미적용
             </label>
+          </div>
+        </div>
+        <div class="form-group"><label>이벤트 기간 <span style="font-weight:400;color:var(--muted);font-size:11px">(개통일부터, 누르면 종료일 자동 계산)</span></label>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
+            <button type="button" class="btn ev-m-btn" data-m="3" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('c',3)">3개월</button><button type="button" class="btn ev-m-btn" data-m="6" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('c',6)">6개월</button><button type="button" class="btn ev-m-btn" data-m="12" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('c',12)">12개월</button><button type="button" class="btn ev-m-btn" data-m="18" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('c',18)">18개월</button>
+            <input type="number" id="c-event-months" min="1" max="60" step="1" value="3" style="width:64px" oninput="onEventMonthsChange('c')"><span style="font-size:13px">개월</span>
           </div>
         </div>
         <div class="form-group"><label>이벤트 종료일 <span style="font-weight:400;color:var(--muted);font-size:11px">(개통일 입력 시 자동)</span></label><input type="date" id="c-event-end"></div>
@@ -932,8 +938,8 @@ tbody tr.expanded td{background:#f7f7f5}
         <!-- 개통일: 계약기간(7년) 산정 기준일. 입력 시 계약만료일 자동 계산 -->
         <div class="form-group"><label>개통일</label><input type="date" id="edit-activation-date" onchange="autoFillExpire('edit');autoFillEventEnd('edit')"></div>
         <div class="form-group"><label>계약 만료일</label><input type="date" id="edit-expire"></div>
-        <!-- 이벤트(3개월): 개통일 = 시작일, 종료일 = 개통일+3개월-1일 자동 계산 (수동 수정 가능) -->
-        <div class="form-group"><label>🎉 이벤트 (3개월)</label>
+        <!-- 이벤트: 개통일 = 시작일, 종료일 = 개통일+N개월-1일 자동 계산 (N = 이벤트 기간, 단지 시트 S열 '이벤트개월', 비어 있으면 3개월). 종료일 수동 수정 가능 -->
+        <div class="form-group"><label>🎉 이벤트</label>
           <div style="display:flex;gap:12px;margin-top:4px">
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;cursor:pointer">
               <input type="radio" name="edit-event-radio" id="edit-event-yes" value="적용" onchange="toggleEventInput('edit')"> 적용
@@ -941,6 +947,12 @@ tbody tr.expanded td{background:#f7f7f5}
             <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;cursor:pointer">
               <input type="radio" name="edit-event-radio" id="edit-event-no" value="미적용" checked onchange="toggleEventInput('edit')"> 미적용
             </label>
+          </div>
+        </div>
+        <div class="form-group"><label>이벤트 기간 <span style="font-weight:400;color:var(--muted);font-size:11px">(개통일부터, 누르면 종료일 자동 계산)</span></label>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
+            <button type="button" class="btn ev-m-btn" data-m="3" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('edit',3)">3개월</button><button type="button" class="btn ev-m-btn" data-m="6" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('edit',6)">6개월</button><button type="button" class="btn ev-m-btn" data-m="12" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('edit',12)">12개월</button><button type="button" class="btn ev-m-btn" data-m="18" style="padding:4px 10px;font-size:12px" onclick="setEventMonths('edit',18)">18개월</button>
+            <input type="number" id="edit-event-months" min="1" max="60" step="1" value="3" style="width:64px" oninput="onEventMonthsChange('edit')"><span style="font-size:13px">개월</span>
           </div>
         </div>
         <div class="form-group"><label>이벤트 종료일 <span style="font-weight:400;color:var(--muted);font-size:11px">(개통일 입력 시 자동)</span></label><input type="date" id="edit-event-end" disabled></div>
@@ -1299,7 +1311,7 @@ function renderDashboard() {
     .filter(x=>['진행중','종료임박','예정'].includes(x.ev.state))
     .sort((a,b)=>a.ev.end.localeCompare(b.ev.end));
   document.getElementById('dash-event-list').innerHTML=evList.length
-    ?evList.map(({r,ev})=>`<tr onclick="showPage('complexes')"><td>${r[0]||'-'}</td><td>${r[1]||'-'}</td><td>${fmtDate(ev.start)}</td><td><strong style="font-weight:500">${fmtDate(ev.end)}</strong></td><td>${eventBadgeHtml(ev)}</td><td>${r[5]||'-'}</td></tr>`).join('')
+    ?evList.map(({r,ev})=>`<tr onclick="showPage('complexes')"><td>${r[0]||'-'}</td><td>${r[1]||'-'}</td><td>${fmtDate(ev.start)}</td><td><strong style="font-weight:500">${fmtDate(ev.end)}</strong> <span style="color:var(--muted);font-size:11px">(${ev.months}개월)</span></td><td>${eventBadgeHtml(ev)}</td><td>${r[5]||'-'}</td></tr>`).join('')
     :'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted)">진행 중인 이벤트가 없습니다</td></tr>';
 
   // 최근 설치 단지: 상태가 '설치완료' 또는 '운영중'(설치를 마친 단지)만 표시, 시공일 최신순 5개
@@ -1450,7 +1462,7 @@ function renderComplexes() {
     const bizType=normBiz(r[13]);
     const memo=String(r[14]||'').trim(); // r[14]=비고
     const bizBadge=bizBadgeHtml(bizType);
-    const ev=eventInfo(r); // r[16]=이벤트, r[17]=이벤트종료일
+    const ev=eventInfo(r); // r[16]=이벤트, r[17]=이벤트종료일, r[18]=이벤트개월
     return `
     <tr onclick="toggleDetail('cx-detail-${i}',this)">
       <td style="text-align:center;color:var(--muted);font-size:12px">${no}</td>
@@ -1483,7 +1495,7 @@ function renderComplexes() {
               <div class="detail-info-item"><span class="key">시공업체</span><span class="val">${contractor}</span></div>
               <div class="detail-info-item"><span class="key">사업유형</span><span class="val">${BIZ_TYPES[bizType].full}</span></div>
               <div class="detail-info-item"><span class="key">i-Sensor</span><span class="val">${isensorVal}</span></div>
-              <div class="detail-info-item"><span class="key">🎉 이벤트 (3개월)</span><span class="val">${eventDetailText(ev)}</span></div>
+              <div class="detail-info-item"><span class="key">🎉 이벤트${ev.on?` (${ev.months}개월)`:''}</span><span class="val">${eventDetailText(ev)}</span></div>
             </div>
           </div>
           <div class="detail-section">
@@ -2004,7 +2016,7 @@ function submitComplex() {
   // r[15]=개통일 (계약기간 7년 산정 기준일)
   gasPost({action:'addComplex',data:[name,v('c-region'),date,count,v('c-contact'),v('c-manager'),v('c-status'),v('c-address'),v('c-serials'),v('c-expire'),isensor,v('c-contract-date'),v('c-contractor'),v('c-biztype'),v('c-memo'),v('c-activation-date'),...eventFormData('c')]},()=>{
     closeModal('modal-complex'); showToast('단지 등록 완료');
-    clearForm(['c-name','c-region','c-date','c-count','c-contact','c-manager','c-address','c-serials','c-expire','c-contract-date','c-contractor','c-memo','c-activation-date','c-event-end']); document.getElementById('c-isensor-yes').checked=true; document.getElementById('c-event-yes').checked=true; toggleEventInput('c');
+    clearForm(['c-name','c-region','c-date','c-count','c-contact','c-manager','c-address','c-serials','c-expire','c-contract-date','c-contractor','c-memo','c-activation-date','c-event-end']); document.getElementById('c-isensor-yes').checked=true; document.getElementById('c-event-yes').checked=true; document.getElementById('c-event-months').value=EVENT_MONTHS; toggleEventInput('c');
   });
 }
 // 충전기 시트 컬럼: A 시리얼번호 · B 단지명 · C 상세위치 · D 설치일 · E 상태 · F 거점 · G 충전기번호 · H QR충전기번호
@@ -2392,10 +2404,11 @@ function openEditComplex(idx) {
   if(biztypeEl) biztypeEl.value = normBiz(r[13]);
   document.getElementById('edit-memo').value = r[14]||''; // 비고
   document.getElementById('edit-activation-date').value = toDateInput(r[15]); // 개통일
-  const evOn = String(r[16]||'').trim()==='적용'; // r[16]=이벤트, r[17]=이벤트종료일
+  const evOn = String(r[16]||'').trim()==='적용'; // r[16]=이벤트, r[17]=이벤트종료일, r[18]=이벤트개월
   document.getElementById('edit-event-yes').checked = evOn;
   document.getElementById('edit-event-no').checked = !evOn;
   document.getElementById('edit-event-end').value = toDateInput(r[17]);
+  document.getElementById('edit-event-months').value = eventMonthsOf(r); // r[18]=이벤트개월 (비어 있으면 3)
   toggleEventInput('edit');
   openModal('modal-complex-edit');
 }
@@ -2525,12 +2538,15 @@ function autoFillExpire(prefix) {
   d.setFullYear(d.getFullYear() + 7);
   expEl.value = d.toISOString().substring(0,10);
 }
-// ── 이벤트(3개월) ──
-const EVENT_MONTHS = 3, EVENT_SOON_DAYS = 14; // 종료 14일 전부터 '종료임박'
-// 'YYYY-MM-DD' + n개월 - 1일 (예: 10/14 → 1/13). 해당 일자가 없는 달은 그 달 말일 (11/30 → 2/28)
-function calcEventEnd(startStr){
+// ── 이벤트 (단지별 개월 수, 기본 3개월) ──
+// 단지 시트: Q열(r[16]) 이벤트 적용/미적용 · R열(r[17]) 이벤트종료일 · S열(r[18]) 이벤트개월(숫자, 비어 있으면 3)
+const EVENT_MONTHS = 3, EVENT_SOON_DAYS = 14; // EVENT_MONTHS = 기본 개월 수 / 종료 14일 전부터 '종료임박'
+function eventMonthsOf(r){ const n=parseInt(String((r&&r[18])??'').trim(),10); return n>0?n:EVENT_MONTHS; }
+// 'YYYY-MM-DD' + n개월 - 1일 (예: 3개월 10/14 → 1/13). 해당 일자가 없는 달은 그 달 말일 (11/30 → 2/28)
+function calcEventEnd(startStr, months){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(startStr||''); if(!m) return '';
-  const y=+m[1], mo=+m[2]-1+EVENT_MONTHS, d=+m[3];
+  const n=parseInt(months,10)>0?parseInt(months,10):EVENT_MONTHS;
+  const y=+m[1], mo=+m[2]-1+n, d=+m[3];
   const last=new Date(Date.UTC(y, mo+1, 0)).getUTCDate();
   const end = d>last ? new Date(Date.UTC(y, mo, last)) : new Date(Date.UTC(y, mo, d) - 86400000);
   return end.toISOString().substring(0,10);
@@ -2540,15 +2556,16 @@ function daysBetween(a,b){ return Math.round((Date.parse(b)-Date.parse(a))/86400
 // 단지 행 → 이벤트 상태 {on, start, end, state:'미적용'|'개통전'|'예정'|'진행중'|'종료임박'|'종료', dday}
 function eventInfo(r){
   const on = String(r[16]||'').trim()==='적용';
-  if(!on) return {on:false, state:'미적용'};
+  const months = eventMonthsOf(r);
+  if(!on) return {on:false, months, state:'미적용'};
   const start = toDateInput(r[15]);
-  const end = toDateInput(r[17]) || calcEventEnd(start);
-  if(!start || !end) return {on:true, start, end, state:'개통전'};
+  const end = toDateInput(r[17]) || calcEventEnd(start, months);
+  if(!start || !end) return {on:true, months, start, end, state:'개통전'};
   const t = todayKST();
-  if(t < start) return {on:true, start, end, state:'예정', dday:daysBetween(t,end)};
+  if(t < start) return {on:true, months, start, end, state:'예정', dday:daysBetween(t,end)};
   const dday = daysBetween(t,end);
-  if(dday < 0) return {on:true, start, end, state:'종료', dday};
-  return {on:true, start, end, state: dday<=EVENT_SOON_DAYS?'종료임박':'진행중', dday};
+  if(dday < 0) return {on:true, months, start, end, state:'종료', dday};
+  return {on:true, months, start, end, state: dday<=EVENT_SOON_DAYS?'종료임박':'진행중', dday};
 }
 function eventBadgeHtml(ev){
   if(!ev.on) return '';
@@ -2566,20 +2583,42 @@ function eventDetailText(ev){
   if(ev.state==='예정') return `${range} (개통 전)`;
   return `${range} (D-${ev.dday})`;
 }
+function formEventMonths(prefix){ const n=parseInt(v(prefix+'-event-months'),10); return n>0?n:EVENT_MONTHS; }
+// 선택된 개월 수 버튼 강조
+function markEventMonthBtns(prefix){
+  const n=formEventMonths(prefix), on=document.getElementById(prefix+'-event-yes').checked;
+  document.querySelectorAll(`#${prefix}-event-months`).forEach(inp=>{
+    inp.closest('.form-group').querySelectorAll('.ev-m-btn').forEach(b=>{
+      const sel = on && +b.dataset.m===n;
+      b.style.background = sel?'var(--teal)':''; b.style.color = sel?'#fff':''; b.style.borderColor = sel?'var(--teal)':'';
+      b.disabled = !on;
+    });
+  });
+}
 function toggleEventInput(prefix){
   const on=document.getElementById(prefix+'-event-yes').checked;
   const endEl=document.getElementById(prefix+'-event-end');
   endEl.disabled=!on;
+  const mEl=document.getElementById(prefix+'-event-months'); if(mEl) mEl.disabled=!on;
   if(on && !endEl.value) autoFillEventEnd(prefix);
+  markEventMonthBtns(prefix);
 }
 function autoFillEventEnd(prefix){
   if(!document.getElementById(prefix+'-event-yes').checked) return;
   const act=v(prefix+'-activation-date');
-  if(act) document.getElementById(prefix+'-event-end').value=calcEventEnd(act);
+  if(act) document.getElementById(prefix+'-event-end').value=calcEventEnd(act, formEventMonths(prefix));
 }
+// 개월 수 버튼 클릭 → 입력칸에 넣고 종료일 다시 계산
+function setEventMonths(prefix, n){
+  const mEl=document.getElementById(prefix+'-event-months'); if(!mEl || mEl.disabled) return;
+  mEl.value=n; onEventMonthsChange(prefix);
+}
+function onEventMonthsChange(prefix){ autoFillEventEnd(prefix); markEventMonthBtns(prefix); }
+// 단지 시트 Q·R·S열 = [이벤트, 이벤트종료일, 이벤트개월]
 function eventFormData(prefix){
   const on=document.getElementById(prefix+'-event-yes').checked;
-  return on ? ['적용', v(prefix+'-event-end') || calcEventEnd(v(prefix+'-activation-date'))] : ['미적용',''];
+  const months=formEventMonths(prefix);
+  return on ? ['적용', v(prefix+'-event-end') || calcEventEnd(v(prefix+'-activation-date'), months), months] : ['미적용','',''];
 }
 function clearForm(ids){ ids.forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; }); }
 function filterTable(tbodyId,q){ document.querySelectorAll('#'+tbodyId+' tr:not(.detail-row)').forEach(r=>{ r.style.display=r.textContent.toLowerCase().includes(q.toLowerCase())?'':'none'; }); }
@@ -3132,7 +3171,7 @@ const SS_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
 const SHEET_MAP = {complex:'단지', charger:'충전기', as:'AS', contract:'계약', sales:'매출실적', inbound:'입고', isensor:'아이센서재고', schedule:'일정', rent:'임대료조건', settle:'정산대장'};
 
 const HEADERS = {
-  '단지':   ['단지명','지역','시공일','설치대수','입대의연락처','영업담당자','상태','주소','시리얼번호','계약만료일','i-Sensor','계약일','시공업체','사업유형','비고','개통일','이벤트','이벤트종료일'],
+  '단지':   ['단지명','지역','시공일','설치대수','입대의연락처','영업담당자','상태','주소','시리얼번호','계약만료일','i-Sensor','계약일','시공업체','사업유형','비고','개통일','이벤트','이벤트종료일','이벤트개월'],
   '충전기':  ['시리얼번호','단지명','상세위치','설치일','상태','거점','충전기번호','QR충전기번호'],
   'AS':     ['접수번호','접수일','단지명','시리얼번호','증상','담당자','상태','처리이력','상세내용','접수경로'],
   '계약':   ['단지명','계약일','만료일','월매출(만원)','담당자','상태','비고'],
