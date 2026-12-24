@@ -661,7 +661,7 @@ tbody tr.expanded td{background:#f7f7f5}
         </div>
         <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:14px">
           세금계산서를 받을 때마다 <b>매입 한 줄</b>만 넣으면 아래 자산대장·재고가 저절로 계산돼요. 자산대장·재고는 <b>기간 끝날 기준</b>, 매입 합계는 <b>기간 안</b> 매입 기준이에요.
-          회계 구분·감가상각은 기본값이라 <b>세무사님 확인</b>이 필요해요. <span style="color:var(--muted)">(회계 자료 화면 버전: 12-24 오후 5:40)</span>
+          회계 구분·감가상각은 기본값이라 <b>세무사님 확인</b>이 필요해요. <span style="color:var(--muted)">(회계 자료 화면 버전: 12-24 오후 6:20)</span>
         </div>
         <div class="stats-row" style="margin-bottom:20px;grid-template-columns:repeat(5,minmax(0,1fr))">
           <div class="stat-card card-blue"><div class="stat-icon bg-blue">💰</div><div class="stat-label">기간 매출 (공급가액)</div><div class="stat-val" id="ac-s-rev">–</div><div class="stat-sub" id="ac-s-rev-sub">원</div></div>
@@ -3875,7 +3875,7 @@ function acCompute(pStart, pEnd){
   salesIn.filter(s=>s.site && !resolveSite(s.site) && s.cat!=='i-SENSOR 판매').forEach(s=>add('매출 연결',`${s.date} ${s.r[1]||''} ${acWon(s.amt)}원: 연결 단지 '${s.site}'를 단지 목록에서 못 찾았어요.`));
   salesIn.filter(s=>['미수금','일부수금','미확인'].includes(String(s.r[10]||''))).forEach(s=>add('수금',`${s.date} ${s.r[1]||''} ${acWon(s.amt+s.vat)}원: 수금 상태 '${s.r[10]}'.`));
   if(chargeAgency.length) add('충전 매출',`운영대행 단지의 충전 매출 ${chargeAgency.length}건은 고객 매출이라 손익에서 뺐어요.`);
-  if(salesIn.some(s=>s.cat==='충전 매출(세금계산서)')) add('충전 매출','충전 매출 세금계산서가 있어요. 같은 금액이 카드 결제(매출실적)와 겹치지 않는지 확인해 주세요.');
+  if(salesIn.some(s=>s.cat==='충전 매출(세금계산서)' && !/더메타/.test(String(s.r[1]||'')))) add('충전 매출','충전 매출 세금계산서가 있어요. 같은 금액이 카드 결제(매출실적)와 겹치지 않는지 확인해 주세요.');
 
   return {fixed, sales, salesIn, PL, PLT, rentConds, chargeAgency, expRows, months, expByAcct, expAccts, P, sites, assets, stock, UC, US, isOutList, isEstUsed, inPeriod, buys, issues, regCount, usedBySite, chFifo, pStart, pEnd};
 }
@@ -4694,7 +4694,7 @@ function acARAP(pEnd){
     (DB.sales||[]).forEach(r=>{ const ym=toYM(r[1]); const nm=String(r[0]||'').trim(); if(!ym||ym>peM||bizOf[nm]==='운영대행') return; const v=acNum(r[2]); if(!v) return; tot+=v; if(!first||ym<first) first=ym; });
     const got=acFinRows().filter(x=>x.type==='충전대금 수금' && (x.date||x.ym) && (x.date||x.ym+'-01')<=pEnd).reduce((s2,x)=>s2+x.amt,0);
     const left=Math.round(tot-got);
-    if(left>0){ addTo(rec,AC_CHARGE_PAYER,first+'-01',left,'충전대금 (더메타 가맹점 카드 결제, 계산서 미발행)'); rec[AC_CHARGE_PAYER].cnt=1; rec[AC_CHARGE_PAYER].chargeTotal=Math.round(tot); rec[AC_CHARGE_PAYER].chargeGot=Math.round(got); } }
+    if(left>0){ addTo(rec,AC_CHARGE_PAYER,first+'-01',left,'충전대금 (더메타 가맹점 카드 결제분, 부가세 포함)'); rec[AC_CHARGE_PAYER].cnt=1; rec[AC_CHARGE_PAYER].chargeTotal=Math.round(tot); rec[AC_CHARGE_PAYER].chargeGot=Math.round(got); } }
   const fin=o=>Object.values(o).map(e=>({...e,kinds:[...e.kinds].join(', '),age:age(e.oldest)})).sort((a,b)=>b.amt-a.amt);
   const P=fin(pay), R=fin(rec);
   // 같은 거래처에 줄 돈·받을 돈이 다 있으면 상계 후 순액
@@ -4778,10 +4778,17 @@ function renderFinance(pEnd){
       const by={}; (DB.sales||[]).forEach(r=>{ const ym=toYM(r[1]); const nm=String(r[0]||'').trim(); if(!ym||ym>pEnd.substring(0,7)||bizOf[nm]==='운영대행') return; const v=acNum(r[2]); if(!v) return; by[ym]=by[ym]||{tot:0,sites:new Set()}; by[ym].tot+=v; by[ym].sites.add(nm); });
       const got={}; acFinRows().filter(x=>x.type==='충전대금 수금').forEach(x=>{ const ym=(x.date||x.ym||'').substring(0,7); got[ym]=(got[ym]||0)+x.amt; });
       const ms=Object.keys(by).sort(); const nowM=acToday().substring(0,7);
-      const inv={}; (DB.revenues||[]).forEach(r=>{ if(String(r[3]||'').trim()!=='충전 매출(세금계산서)' || !/더메타/.test(String(r[1]||''))) return; const d=acDate(r[0]); if(!d) return; const ym=(String(r[12]||'').match(/(20\d\d)[-.](\d\d)/)||[]); const k=ym.length?ym[1]+'-'+ym[2]:d.substring(0,7); inv[k]=(inv[k]||0)+acNum(r[6])+acNum(r[7]); });
+      // 비고의 청구월: '2026-08' 한 달, '2026-08,2026-09,2026-10' 여러 달, '2026-08~10' 범위 모두 읽음. 여러 달 묶음 계산서는 달마다 충전대금 비율로 나눠 표시
+      const invMonths=(memo,d)=>{ const t=String(memo||''); const out=new Set();
+        t.replace(/(20\d\d)[-.](\d\d)\s*[~∼-]\s*(?:(20\d\d)[-.])?(\d\d)(?![\d.-])/g,(m0,y,a1,y2,b1)=>{ let y0=+y,m=+a1; const ye=+(y2||y), me=+b1; while(y0<ye||(y0===ye&&m<=me)){ out.add(y0+'-'+String(m).padStart(2,'0')); m++; if(m>12){m=1;y0++;} if(out.size>24) break; } return ''; })
+         .replace(/(20\d\d)[-.](\d\d)/g,(m0,y,m)=>{ out.add(y+'-'+m); return ''; });
+        return out.size?[...out].sort():[d.substring(0,7)]; };
+      const inv={}, invMulti={}; (DB.revenues||[]).forEach(r=>{ if(String(r[3]||'').trim()!=='충전 매출(세금계산서)' || !/더메타/.test(String(r[1]||''))) return; const d=acDate(r[0]); if(!d) return;
+        const mm=invMonths(r[12],d), amt=acNum(r[6])+acNum(r[7]); const base=mm.reduce((a2,m)=>a2+(by[m]?by[m].tot:0),0); let left=amt;
+        mm.forEach((m,j)=>{ const v=j===mm.length-1?left:Math.round(base?amt*(by[m]?by[m].tot:0)/base:amt/mm.length); left-=v; inv[m]=(inv[m]||0)+v; if(mm.length>1) invMulti[m]=mm.length; }); });
       let T0=0,T1=0,T2=0;
       tb.innerHTML = ms.length ? ms.map(m=>{ const tot=Math.round(by[m].tot), sup=Math.round(tot/1.1), vat=tot-sup; T0+=tot; T1+=sup; T2+=vat;
-        return `<tr><td>${m.replace('-','.')}${m===nowM?' <span class="badge badge-amber">진행 중</span>':''}</td><td style="text-align:right">${by[m].sites.size}</td><td style="text-align:right">${acWon(sup)}</td><td style="text-align:right">${acWon(vat)}</td><td style="text-align:right"><strong>${acWon(tot)}</strong></td><td>${inv[m]?`<span class="badge badge-green">발행 ${acWon(inv[m])}원</span>`:'<span class="badge badge-red">미발행</span>'}</td></tr>`; }).join('')
+        return `<tr><td>${m.replace('-','.')}${m===nowM?' <span class="badge badge-amber">진행 중</span>':''}</td><td style="text-align:right">${by[m].sites.size}</td><td style="text-align:right">${acWon(sup)}</td><td style="text-align:right">${acWon(vat)}</td><td style="text-align:right"><strong>${acWon(tot)}</strong></td><td>${inv[m]?`<span class="badge badge-green">발행 ${acWon(inv[m])}원</span>${invMulti[m]?` <span style="font-size:11px;color:var(--muted)">(${invMulti[m]}개월 묶음 계산서)</span>`:''}`:'<span class="badge badge-red">미발행</span>'}</td></tr>`; }).join('')
         + `<tr style="background:var(--bg)"><td><strong>합계</strong></td><td></td><td style="text-align:right"><strong>${acWon(T1)}</strong></td><td style="text-align:right"><strong>${acWon(T2)}</strong></td><td style="text-align:right"><strong>${acWon(T0)}</strong></td><td style="font-size:12px;color:var(--muted)">받은 충전대금 ${acWon(Object.values(got).reduce((a2,b2)=>a2+b2,0))}원</td></tr>`
         : '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--muted)">매출실적(충전) 자료가 없어요</td></tr>';
     } }
