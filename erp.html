@@ -661,7 +661,7 @@ tbody tr.expanded td{background:#f7f7f5}
         </div>
         <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:14px">
           세금계산서를 받을 때마다 <b>매입 한 줄</b>만 넣으면 아래 자산대장·재고가 저절로 계산돼요. 자산대장·재고는 <b>기간 끝날 기준</b>, 매입 합계는 <b>기간 안</b> 매입 기준이에요.
-          회계 구분·감가상각은 기본값이라 <b>세무사님 확인</b>이 필요해요.
+          회계 구분·감가상각은 기본값이라 <b>세무사님 확인</b>이 필요해요. <span style="color:var(--muted)">(회계 자료 화면 버전: 12-24 오후 4:30)</span>
         </div>
         <div class="stats-row" style="margin-bottom:20px;grid-template-columns:repeat(5,minmax(0,1fr))">
           <div class="stat-card card-blue"><div class="stat-icon bg-blue">💰</div><div class="stat-label">기간 매출 (공급가액)</div><div class="stat-val" id="ac-s-rev">–</div><div class="stat-sub" id="ac-s-rev-sub">원</div></div>
@@ -2054,7 +2054,7 @@ function isSoloSite(name) {
 function renderIsensor() {
   const rows = DB.isensor || [];
   const inRows = rows.filter(r => r[0] === '입고');
-  const outRows = rows.filter(r => r[0] === '출고');
+  const outRows = rows.filter(r => r[0] === '출고' && !/과거 재고분/.test(String(r[5]||'')));
   const totalIn = inRows.reduce((s, r) => s + Number(r[2] || 0), 0);
   const totalOut = outRows.reduce((s, r) => s + Number(r[2] || 0), 0);
   const stock = totalIn - totalOut;
@@ -3708,7 +3708,15 @@ function acCompute(pStart, pEnd){
   const isRows=(DB.isensor||[]).map(r=>({type:String(r[0]||'').trim(),date:acDate(r[1]),qty:acNum(r[2]),site:String(r[3]||'').trim(),model:r[4],memo:r[5]}));
   const isOutBySite={};
   isRows.filter(x=>x.type==='출고' && x.date && x.date<=pEnd).forEach(x=>{ isOutBySite[x.site]=(isOutBySite[x.site]||0)+x.qty; });
-  const isUsedName=new Set();
+  // 같은 단지명이 여러 줄이면(예: 운영 + 판매) 출고일 기준으로 설치일이 가장 가까운(출고일 이전 중 가장 늦은) 단지에 붙임
+  const isOutByKey={};
+  isRows.filter(x=>x.type==='출고' && x.date && x.date<=pEnd).forEach(x=>{
+    const cand=sites.filter(s=>s.name===x.site).map(s=>({s,d:toDateInput(s.r[2])||''}));
+    if(!cand.length) return;
+    const before=cand.filter(c=>c.d && c.d<=x.date).sort((p,q)=>q.d.localeCompare(p.d));
+    const pick=(before[0]||cand.sort((p,q)=>(p.d||'9').localeCompare(q.d||'9'))[0]).s;
+    isOutByKey[pick.key]=(isOutByKey[pick.key]||0)+x.qty;
+  });
 
   const assets=sites.map(s=>{
     const r=s.r, {cls,installed}=acClassify(r,pEnd);
@@ -3726,7 +3734,7 @@ function acCompute(pStart, pEnd){
     // i-SENSOR
     let isQty=0, isQtyEst=false;
     const isFlag=String(r[10]||'');
-    if(isOutBySite[s.name] && !isUsedName.has(s.name)){ isQty=isOutBySite[s.name]; isUsedName.add(s.name); }
+    if(isOutByKey[s.key]){ isQty=isOutByKey[s.key]; }
     else if(installed && sensorOnlyQty>0){ isQty=sensorOnlyQty; isQtyEst=true; }
     else if(installed && isFlag && !/미설치|미정/.test(isFlag)){ isQty=qty; isQtyEst=true; }
     let isv=direct['i-SENSOR'];
@@ -3754,7 +3762,9 @@ function acCompute(pStart, pEnd){
   const used=(DB.chargers||[]).length ? regCount : usedBySite;
   const chLeft=inTotal-used;
   const isIn=isRows.filter(x=>x.type==='입고' && x.date && x.date<=pEnd).reduce((s,x)=>s+x.qty,0);
-  const isOutRec=isRows.filter(x=>x.type==='출고' && x.date && x.date<=pEnd).reduce((s,x)=>s+x.qty,0);
+  // 비고에 '과거 재고분'이 있는 출고는 아이센서재고 시트를 만들기 전 입고분이라 재고에서 빼지 않음 (단지 설치 수량으로만 씀)
+  const isPast=x=>/과거 재고분/.test(String(x.memo||''));
+  const isOutRec=isRows.filter(x=>x.type==='출고' && x.date && x.date<=pEnd && !isPast(x)).reduce((s,x)=>s+x.qty,0);
   // 출고 기록 없이 추정한 설치분은 아이센서재고 시트 밖의 이전 입고분으로 보고 재고에서 빼지 않음 (충전기 현황 화면과 같게)
   const isEstUsed=assets.filter(a=>a.isQtyEst).reduce((s,a)=>s+a.isQty,0);
   const isOut=isOutRec;
