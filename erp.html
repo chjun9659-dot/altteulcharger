@@ -661,7 +661,7 @@ tbody tr.expanded td{background:#f7f7f5}
         </div>
         <div style="font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:14px">
           세금계산서를 받을 때마다 <b>매입 한 줄</b>만 넣으면 아래 자산대장·재고가 저절로 계산돼요. 자산대장·재고는 <b>기간 끝날 기준</b>, 매입 합계는 <b>기간 안</b> 매입 기준이에요.
-          회계 구분·감가상각은 기본값이라 <b>세무사님 확인</b>이 필요해요. <span style="color:var(--muted)">(회계 자료 화면 버전: 12-24 오후 4:30)</span>
+          회계 구분·감가상각은 기본값이라 <b>세무사님 확인</b>이 필요해요. <span style="color:var(--muted)">(회계 자료 화면 버전: 12-24 오후 5:40)</span>
         </div>
         <div class="stats-row" style="margin-bottom:20px;grid-template-columns:repeat(5,minmax(0,1fr))">
           <div class="stat-card card-blue"><div class="stat-icon bg-blue">💰</div><div class="stat-label">기간 매출 (공급가액)</div><div class="stat-val" id="ac-s-rev">–</div><div class="stat-sub" id="ac-s-rev-sub">원</div></div>
@@ -2313,7 +2313,7 @@ function renderContracts() {
         <td>${toYM(r[1])||'-'}</td>
         <td style="font-weight:600">${Number(r[2]||0).toLocaleString()}</td>
         <td>${r[3]?Number(r[3]).toLocaleString()+' kWh':'-'}</td>
-        <td style="color:var(--muted);font-size:13px">${String(r[6]||'').toUpperCase()==='Y'?'<span class="badge badge-amber" style="margin-right:4px">프로모션</span>':''}${r[4]||'-'}</td>
+        <td style="color:var(--muted);font-size:13px">${String(r[6]||'').toUpperCase()==='Y'?'<span class="badge badge-amber" style="margin-right:4px">프로모션</span>':''}${String(r[4]||'').indexOf(STARKOFF_TAG)===0 ? escHtml((String(r[6]||'').toUpperCase()==='Y'?'이벤트 요금':'정상요금(265원)')+String(r[4]).slice(STARKOFF_TAG.length)) : (r[4]||'-')}</td>
         <td style="font-size:12px;color:var(--muted)">${fmtDate(r[5]||r[1])}</td>
         <td style="white-space:nowrap">
           <button class="btn" style="font-size:11px;padding:3px 8px" onclick="openEditSales(${origIdx})">✏️</button>
