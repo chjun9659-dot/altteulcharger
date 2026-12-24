@@ -3790,6 +3790,7 @@ function acCompute(pStart, pEnd){
   { const nq=inPeriod.filter(b=>['충전기','i-SENSOR'].includes(b.cat) && !b.qty && b.amt>0 && !resolveSite(b.site));
     nq.forEach(b=>add('수량',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt)}원: 수량이 없어요. ${(b.cat==='충전기'?UC:US).byInbound?'입고 수량으로 평균단가를 냈어요.':'평균단가에서 빠졌어요.'}`)); }
   inPeriod.filter(b=>String(b.r[8]||'')==='미수취').forEach(b=>add('증빙 미수취',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt+b.vat)}원: 세금계산서를 아직 못 받았어요.`));
+  { const cx=inPeriod.filter(b=>String(b.r[11]||'')==='계산서 취소'); if(cx.length) add('계산서 취소',`취소된 계산서 ${cx.length}건 (${[...new Set(cx.map(b=>b.r[1]||''))].join(', ')})은 줄 돈에 넣지 않았어요. 물건을 받았는데 계산서가 아직 다시 안 나왔다면 재발행 후 매입으로 넣어 주세요.`); }
   inPeriod.filter(b=>['미지급','일부지급','미확인'].includes(String(b.r[11]||''))).forEach(b=>add('지급',`${b.date} ${b.r[1]||''} ${acWon(b.amt+b.vat)}원: 지급 상태 '${b.r[11]}'.`));
   inPeriod.filter(b=>{ const p=String(b.r[10]||'').trim(); return p && p!==AC_COMPANY; }).forEach(b=>add('대신 지급',`${b.date} ${b.r[1]||''} ${acWon(b.amt+b.vat)}원: ${b.r[10]}에서 낸 돈이에요. 회사 간 정산이 필요해요.`));
   if(chFifo && Math.abs(chFifo.extra)>=1000) add('충전기 단가',`충전기 매입 금액(공급가)이 입고 단가 합계보다 ${acWon(chFifo.extra)}원 ${chFifo.extra>0?'많아요':'적어요'}. ${chFifo.extra>0?'계약금 중 아직 안 받은 기기분(선급금)·케이블 같은 부대비용일 수 있어요.':'입고 단가나 매입이 빠졌는지 확인해 주세요.'} 원가·재고는 입고 단가로 계산했어요.`);
@@ -4608,7 +4609,7 @@ function submitFixed(){
 // 구분: 재무기준 / 자본·부채 변동 / 통장잔액 / 자금계획 / 기초 미지급 / 기초 미수금
 // 모든 결과는 참고용 (세무사 결산과 다를 수 있음)
 // ═════════════════════════════════════════════════════════════════
-const AC_FIN_TYPES = ['재무기준','자본·부채 변동','통장잔액','자금계획','기초 미지급','기초 미수금','충전대금 수금'];
+const AC_FIN_TYPES = ['재무기준','자본·부채 변동','통장잔액','자금계획','기초 미지급','기초 미수금','충전대금 수금','선급금'];
 // 충전대금: 카드 결제 충전요금을 매월 더메타에 청구해서 받음 → 받을 돈에 표시 (손익에는 이미 충전 매출로 들어가 있어 매출로 또 잡지 않음)
 const AC_CHARGE_PAYER = '주식회사 더메타에너지';
 const AC_FIN_ITEMS = {
@@ -4675,7 +4676,8 @@ function acARAP(pEnd){
     if(st==='일부수금'){ const pd=partPaid(r[12],'수금'); if(pd!==null) addTo(rec,String(r[1]||'').trim(),d,Math.max(total-pd,0),'일부수금(남은 돈)'); else addTo(rec,String(r[1]||'').trim(),d,total,'일부수금(전액 표시 · 비고에 "수금액 금액"을 적으면 남은 돈만 셈)'); }
     else if(['미수금','미확인'].includes(st)) addTo(rec,String(r[1]||'').trim(),d,total,st,st==='미확인'); });
   acFinRows().forEach(x=>{ const d=x.date||(x.ym?x.ym+'-01':''); if(d && d>pEnd) return;
-    if(x.type==='기초 미지급') addTo(pay,x.item,d,x.amt,'기초 잔액'); if(x.type==='기초 미수금') addTo(rec,x.item,d,x.amt,'기초 잔액'); });
+    if(x.type==='기초 미지급') addTo(pay,x.item,d,x.amt,'기초 잔액'); if(x.type==='기초 미수금') addTo(rec,x.item,d,x.amt,'기초 잔액');
+    if(x.type==='선급금') addTo(pay,x.item,'',-x.amt,'선급금 차감 (미리 낸 계약금 중 남은 몫)'); }); // 미리 낸 돈은 줄 돈에서 뺌
   // 충전대금 (카드 결제총액, 부가세 포함, 운영대행 단지 제외) − 받은 충전대금
   { const bizOf={}; acSites().forEach(st=>{ if(!(st.name in bizOf)) bizOf[st.name]=String(st.r[13]||'').trim(); });
     const peM=pEnd.substring(0,7); let tot=0, first='';
@@ -4826,6 +4828,7 @@ function fnTypeChanged(cur){
     '재무기준':'세무사님 가결산·결산 재무제표의 숫자를 기준일과 함께 넣어요. 예: 기준일 2026-09-30, 기준 자본총계 −75,652,861 (마이너스는 앞에 − 붙이기). 기준일 다음 달부터는 ERP 손익 미리보기가 더해져요.',
     '자본·부채 변동':'기준일 이후 생긴 증자·출자전환·새 대출·상환. 금액은 납입 총액(증자)이나 원금. 자본금 증가 칸에는 액면 금액(주식 수 × 액면가)을 넣어요.',
     '통장잔액':'월말 통장 잔액. 계좌가 여러 개면 계좌마다 따로 넣으면 합쳐서 계산해요.',
+    '선급금':'거래처에 미리 낸 돈 중 아직 물건을 안 받은 몫 (예: 계약금 잔액). 그 거래처 줄 돈에서 빼서 보여 줘요. 부가세 포함 금액으로.',
     '충전대금 수금':'더메타 등에서 충전대금(카드 결제 충전요금)을 받았을 때. 받은 날짜·금액(부가세 포함)을 넣으면 받을 돈에서 빠져요. 상계로 정리했을 때도 상계한 금액으로 넣어요.',
     '자금계획':'앞으로 들어올 정책자금·대출, 나갈 설치비·원리금 상환 등을 들어오는/나가는 달에 넣어요.',
     '기초 미지급':'ERP에 매입으로 안 넣은 예전 미지급 잔액 (예: 지텔 장부 미지급). 부가세 포함 금액.',
