@@ -663,7 +663,8 @@ tbody tr.expanded td{background:#f7f7f5}
           세금계산서를 받을 때마다 <b>매입 한 줄</b>만 넣으면 아래 자산대장·재고가 저절로 계산돼요. 자산대장·재고는 <b>기간 끝날 기준</b>, 매입 합계는 <b>기간 안</b> 매입 기준이에요.
           회계 구분·감가상각은 기본값이라 <b>세무사님 확인</b>이 필요해요.
         </div>
-        <div class="stats-row" style="margin-bottom:20px">
+        <div class="stats-row" style="margin-bottom:20px;grid-template-columns:repeat(5,minmax(0,1fr))">
+          <div class="stat-card card-blue"><div class="stat-icon bg-blue">💰</div><div class="stat-label">기간 매출 (공급가액)</div><div class="stat-val" id="ac-s-rev">–</div><div class="stat-sub" id="ac-s-rev-sub">원</div></div>
           <div class="stat-card card-teal"><div class="stat-icon bg-teal">🧾</div><div class="stat-label">기간 매입 (공급가액)</div><div class="stat-val green" id="ac-s-buy">–</div><div class="stat-sub" id="ac-s-buy-sub">원</div></div>
           <div class="stat-card card-blue"><div class="stat-icon bg-blue">🏗</div><div class="stat-label">유형자산 순취득가액</div><div class="stat-val" id="ac-s-asset">–</div><div class="stat-sub" id="ac-s-asset-sub">원 (기간 끝 기준)</div></div>
           <div class="stat-card card-amber"><div class="stat-icon bg-amber">📦</div><div class="stat-label">재고 금액</div><div class="stat-val amber" id="ac-s-stock">–</div><div class="stat-sub" id="ac-s-stock-sub">원</div></div>
@@ -3890,6 +3891,9 @@ function renderAcct(){
   document.getElementById('ac-s-stock').textContent=acWon(stAmt);
   document.getElementById('ac-s-stock-sub').textContent=`원 · 충전기 ${C.stock[0].left}대 · i-SENSOR ${C.stock[1].left}개`;
   document.getElementById('ac-s-issue').textContent=C.issues.length+'건';
+  { const T=C.PLT, saleVat=C.salesIn.reduce((s,x)=>s+x.vat,0), chargeVat=Math.round(T.charge*0.1);
+    const el=document.getElementById('ac-s-rev'); if(el){ el.textContent=acWon(T.rev);
+      document.getElementById('ac-s-rev-sub').textContent=`원 · 충전 매출(카드) ${acWon(T.charge+T.chargeInv)} · 판매 매출 ${acWon(T.sale)}${T.fee?` · 운영 수수료 ${acWon(T.fee)}`:''}${T.other?` · 기타 ${acWon(T.other)}`:''} · 부가세 ${acWon(saleVat+chargeVat)}`; } }
 
   // 자산대장
   const cf=v('ac-class-filter');
@@ -4807,7 +4811,12 @@ function acFoldInit(){
       title.style.cursor='pointer'; title.title='눌러서 펼치기·접기';
       const ar=document.createElement('span'); ar.className='ac-fold-arrow'; ar.style.cssText='display:inline-block;width:14px;color:var(--muted);font-size:12px;margin-right:2px';
       title.insertBefore(ar, title.firstChild);
-      title.addEventListener('click',()=>{ const s2=acFoldState(); const now=!(s2[key]!==false); s2[key]=!now; acFoldSave(s2); acFoldApply(sec, s2[key]!==false); });
+      const head=title.closest('.dash-section-head');
+      head.style.cursor='pointer';
+      head.addEventListener('click',ev=>{
+        if(ev.target.closest('button,input,select,textarea,label,a')) return; // 오른쪽 버튼·검색칸은 접힘과 상관없음
+        const s2=acFoldState(); const wasFolded = s2[key]!==false; s2[key] = !wasFolded; acFoldSave(s2); acFoldApply(sec, s2[key]);
+      });
     }
     acFoldApply(sec, st[key]!==false); // 처음에는 접힌 상태
   });
