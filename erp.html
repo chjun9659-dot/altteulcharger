@@ -646,7 +646,9 @@ tbody tr.expanded td{background:#f7f7f5}
         <button class="btn" onclick="acQuick('year')">올해</button>
         <button class="btn" onclick="acQuick('lastyear')">작년</button>
         <button class="btn" onclick="acQuick('lastmonth')">지난달</button>
-        <button class="btn ml-auto" onclick="openAcctPrice()">⚙ 단가·상각 설정</button>
+        <button class="btn ml-auto" onclick="acFoldAll(false)" title="모든 표 펼치기">▾ 모두 펼치기</button>
+        <button class="btn" onclick="acFoldAll(true)" title="모든 표 접기">▸ 모두 접기</button>
+        <button class="btn" onclick="openAcctPrice()">⚙ 단가·상각 설정</button>
         <button class="btn" onclick="openPurchaseImport('buy')">📥 매입 불러오기</button>
         <button class="btn" onclick="openPurchase()">+ 매입 등록</button>
         <button class="btn" onclick="openPurchaseImport('sale')">📥 매출 불러오기</button>
@@ -709,7 +711,7 @@ tbody tr.expanded td{background:#f7f7f5}
           <div style="font-size:11.5px;color:var(--muted);margin-top:6px">통장 잔액·정책자금 유입·설치비 계획은 재무·자금 입력에서 넣어요. 공급가액 기준이고 부가세 납부·환급은 빠져 있어요.</div>
         </div>
 
-        <div style="margin-top:20px">
+        <div class="dash-section" style="margin-top:20px">
           <div class="dash-section-head"><span class="dash-section-title"><span class="title-bar"></span>재무·자금 입력 목록</span></div>
           <div class="table-wrap" style="overflow-x:auto"><table><thead><tr><th>구분</th><th>일자·월</th><th>항목·거래처</th><th style="text-align:right">금액</th><th style="text-align:right">자본금 증가</th><th>비고</th><th></th></tr></thead><tbody id="ac-fin-list"></tbody></table></div>
         </div>
@@ -4003,6 +4005,7 @@ function renderAcct(){
     <td style="white-space:nowrap"><button class="btn" style="font-size:11px;padding:3px 8px" onclick="openPurchase(${b.i})">✏️</button>
     <button class="btn btn-danger" style="font-size:11px;padding:3px 8px" onclick="confirmDelete('purchase',${b.i},'${escAttr((b.date+' '+(r[1]||'')+' '+acWon(b.amt)+'원').replace(/'/g,''))}')">🗑</button></td></tr>`; }).join('')
     : '<tr><td colspan="12" style="text-align:center;padding:16px;color:var(--muted)">기간 안 매입이 없어요 — + 매입 등록 또는 📥 불러오기로 넣어 주세요</td></tr>';
+  acFoldInit();
 }
 
 // ── 매입 등록/수정 ──
@@ -4620,18 +4623,24 @@ function acARAP(pEnd){
   const today=acToday();
   const age=d=>d?Math.max(0,daysBetween(d,today)):'';
   const pay={}, rec={};
-  const addTo=(o,name,d,amt,kind)=>{ const k=name||'(이름 없음)'; o[k]=o[k]||{name:k,amt:0,cnt:0,oldest:'',kinds:new Set(),tag:acTag(k)}; const e=o[k]; e.amt+=amt; e.cnt++; if(d && (!e.oldest||d<e.oldest)) e.oldest=d; e.kinds.add(kind); };
+  // unsure: 상태가 '미확인'인 금액 (자금 계획에는 넣지 않고 따로 보여 줌)
+  const addTo=(o,name,d,amt,kind,unsure)=>{ const k=name||'(이름 없음)'; o[k]=o[k]||{name:k,amt:0,unsure:0,cnt:0,oldest:'',kinds:new Set(),tag:acTag(k)}; const e=o[k]; e.amt+=amt; if(unsure) e.unsure+=amt; e.cnt++; if(d && (!e.oldest||d<e.oldest)) e.oldest=d; e.kinds.add(kind); };
+  // 일부지급·일부수금: 비고에 "지급액 10,000,000" / "수금액 10,000,000"이 있으면 남은 돈만 셈
+  const partPaid=(memo,word)=>{ const m=String(memo||'').match(new RegExp(word+'액\\s*:?\\s*([\\d,]+)')); return m?acNum(m[1].replace(/,/g,'')):null; };
   (DB.purchases||[]).forEach(r=>{ const d=acDate(r[0]); if(!d||d>pEnd) return; const st=String(r[11]||''), cat=String(r[3]||''); if(cat==='보조금(차감)') return;
     const total=acNum(r[6])+acNum(r[7]); const payer=String(r[10]||'').trim();
-    if(['미지급','일부지급','미확인'].includes(st)) addTo(pay,String(r[1]||'').trim(),d,total,st==='일부지급'?'일부지급(전액 표시)':st);
+    if(st==='일부지급'){ const pd=partPaid(r[13],'지급'); if(pd!==null) addTo(pay,String(r[1]||'').trim(),d,Math.max(total-pd,0),'일부지급(남은 돈)'); else addTo(pay,String(r[1]||'').trim(),d,total,'일부지급(전액 표시 · 비고에 "지급액 금액"을 적으면 남은 돈만 셈)'); }
+    else if(['미지급','미확인'].includes(st)) addTo(pay,String(r[1]||'').trim(),d,total,st,st==='미확인');
     else if(payer && payer!==AC_COMPANY) addTo(pay,payer,d,total,'대신 낸 돈 (회사 간 정산)'); });
-  (DB.revenues||[]).forEach(r=>{ const d=acDate(r[0]); if(!d||d>pEnd) return; const st=String(r[10]||'');
-    if(['미수금','일부수금','미확인'].includes(st)) addTo(rec,String(r[1]||'').trim(),d,acNum(r[6])+acNum(r[7]),st==='일부수금'?'일부수금(전액 표시)':st); });
+  (DB.revenues||[]).forEach(r=>{ const d=acDate(r[0]); if(!d||d>pEnd) return; const st=String(r[10]||''); const total=acNum(r[6])+acNum(r[7]);
+    if(st==='일부수금'){ const pd=partPaid(r[12],'수금'); if(pd!==null) addTo(rec,String(r[1]||'').trim(),d,Math.max(total-pd,0),'일부수금(남은 돈)'); else addTo(rec,String(r[1]||'').trim(),d,total,'일부수금(전액 표시 · 비고에 "수금액 금액"을 적으면 남은 돈만 셈)'); }
+    else if(['미수금','미확인'].includes(st)) addTo(rec,String(r[1]||'').trim(),d,total,st,st==='미확인'); });
   acFinRows().forEach(x=>{ const d=x.date||(x.ym?x.ym+'-01':''); if(d && d>pEnd) return;
     if(x.type==='기초 미지급') addTo(pay,x.item,d,x.amt,'기초 잔액'); if(x.type==='기초 미수금') addTo(rec,x.item,d,x.amt,'기초 잔액'); });
   const fin=o=>Object.values(o).map(e=>({...e,kinds:[...e.kinds].join(', '),age:age(e.oldest)})).sort((a,b)=>b.amt-a.amt);
   const P=fin(pay), R=fin(rec);
-  return {pay:P, rec:R, payTotal:P.reduce((s,e)=>s+e.amt,0), recTotal:R.reduce((s,e)=>s+e.amt,0)};
+  const sm=(L,k)=>L.reduce((s,e)=>s+e[k],0);
+  return {pay:P, rec:R, payTotal:sm(P,'amt'), recTotal:sm(R,'amt'), payUnsure:sm(P,'unsure'), recUnsure:sm(R,'unsure'), paySure:sm(P,'amt')-sm(P,'unsure'), recSure:sm(R,'amt')-sm(R,'unsure')};
 }
 
 // 통장 잔액·자금 계획 (다음 12개월, 공급가액 기준 단순 계산)
@@ -4648,22 +4657,27 @@ function acCashPlan(incArap){
   const H=acCompute(h0+'-01', lastDayOf(lastM));
   const avg=k=>Math.round(H.PLT[k]/3);
   const F=acCompute(ms[0]+'-01', lastDayOf(ms[11]));   // 고정비 (매월 반복) 반영용
+  // 앞으로의 고정비가 비어 있으면 (월별로 한 달씩만 넣은 경우) 값이 있는 최근 3개월 평균으로 채움
+  const HB=acCompute(ymAdd(lastM,-5)+'-01', lastDayOf(lastM));
+  const recentAvg=k=>{ const v=HB.months.map(m=>HB.PL[m][k]).filter(x=>x>0).slice(-3); return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):0; };
+  const fixFill={}; ['labor','interest','fixed'].forEach(k=>{ fixFill[k] = F.PLT[k]>0 ? null : recentAvg(k); });
   const plan={}; fr.filter(x=>x.type==='자금계획' && x.ym && ms.includes(x.ym)).forEach(x=>{ plan[x.ym]=plan[x.ym]||{}; plan[x.ym][x.item]=(plan[x.ym][x.item]||0)+x.amt; });
-  const A=incArap?acARAP(lastDayOf(lastM)):{payTotal:0,recTotal:0};
+  const A=incArap?acARAP(lastDayOf(lastM)):{paySure:0,recSure:0,payUnsure:0,recUnsure:0};
   const rows=[]; let cur=opening;
   ms.forEach((m,i)=>{
     const p=plan[m]||{}, f=F.PL[m]||{labor:0,interest:0,fixed:0};
-    const inn={charge:avg('charge'), rec:(i===0?A.recTotal:0), fund:p['정책자금·대출 실행']||0, etcIn:p['보조금·기타 입금']||0};
-    const out={install:p['충전기 설치비']||0, exp:avg('exp'), rent:avg('rent'), labor:f.labor, interest:f.interest, fixed:f.fixed, loan:p['대출 원리금 상환']||0, pay:(i===0?A.payTotal:0), etcOut:p['기타 출금']||0};
+    const inn={charge:avg('charge'), sale:avg('sale')+avg('fee')+avg('other'), rec:(i===0?A.recSure:0), fund:p['정책자금·대출 실행']||0, etcIn:p['보조금·기타 입금']||0};
+    const out={install:p['충전기 설치비']||0, cogs:avg('cogs')+avg('isCogs'), exp:avg('exp'), rent:avg('rent'), labor:fixFill.labor===null?f.labor:fixFill.labor, interest:fixFill.interest===null?f.interest:fixFill.interest, fixed:fixFill.fixed===null?f.fixed:fixFill.fixed, loan:p['대출 원리금 상환']||0, pay:(i===0?A.paySure:0), etcOut:p['기타 출금']||0};
     const tin=Object.values(inn).reduce((s,x)=>s+x,0), tout=Object.values(out).reduce((s,x)=>s+x,0);
     const start=cur; cur=start+tin-tout;
-    rows.push({m,start,inn,out,tin,tout,end:cur});
+    rows.push({m,start,inn,out,tin,tout,end:cur, unsureRec:(i===0?A.recUnsure:0), unsurePay:(i===0?A.payUnsure:0)});
   });
-  return {hasBal:balMonths.length>0, lastM, opening, rows, bal, balMonths, avgFrom:h0, minEnd:Math.min(...rows.map(r=>r.end)), firstNeg:rows.find(r=>r.end<0)};
+  return {hasBal:balMonths.length>0, lastM, opening, rows, fixFill, unsureRec:A.recUnsure, unsurePay:A.payUnsure, bal, balMonths, avgFrom:h0, minEnd:Math.min(...rows.map(r=>r.end)), firstNeg:rows.find(r=>r.end<0)};
 }
-const AC_CASH_LINES=[['월초 잔액',r=>r.start,1],['[들어오는 돈]',null,1],['충전 매출 (최근 3개월 평균)',r=>r.inn.charge],['미수금 회수',r=>r.inn.rec],['정책자금·대출 실행',r=>r.inn.fund],['보조금·기타 입금',r=>r.inn.etcIn],['들어오는 돈 합계',r=>r.tin,1],
-  ['[나가는 돈]',null,1],['충전기 설치비',r=>r.out.install],['일반경비 (최근 3개월 평균)',r=>r.out.exp],['단지 임대료 (최근 3개월 평균)',r=>r.out.rent],['인건비 (급여·4대보험·퇴직)',r=>r.out.labor],['이자비용',r=>r.out.interest],['기타 고정비',r=>r.out.fixed],['대출 원리금 상환',r=>r.out.loan],['미지급 지급',r=>r.out.pay],['기타 출금',r=>r.out.etcOut],['나가는 돈 합계',r=>r.tout,1],
-  ['월말 예상 잔액',r=>r.end,1]];
+const AC_CASH_LINES=[['월초 잔액',r=>r.start,1],['[들어오는 돈]',null,1],['충전 매출 (최근 3개월 평균)',r=>r.inn.charge],['판매 매출 (최근 3개월 평균)',r=>r.inn.sale],['미수금 회수',r=>r.inn.rec],['정책자금·대출 실행',r=>r.inn.fund],['보조금·기타 입금',r=>r.inn.etcIn],['들어오는 돈 합계',r=>r.tin,1],
+  ['[나가는 돈]',null,1],['충전기 설치비',r=>r.out.install],['판매 원가 (최근 3개월 평균)',r=>r.out.cogs],['일반경비 (최근 3개월 평균)',r=>r.out.exp],['단지 임대료 (최근 3개월 평균)',r=>r.out.rent],['인건비 (급여·4대보험·퇴직)',r=>r.out.labor],['이자비용',r=>r.out.interest],['기타 고정비',r=>r.out.fixed],['대출 원리금 상환',r=>r.out.loan],['미지급 지급',r=>r.out.pay],['기타 출금',r=>r.out.etcOut],['나가는 돈 합계',r=>r.tout,1],
+  ['월말 예상 잔액',r=>r.end,1],
+  ['[확인 필요 · 계획에 안 넣음]',null,1],['미수금 중 상태 미확인',r=>r.unsureRec,0,1],['미지급 중 상태 미확인',r=>r.unsurePay,0,1]];
 
 function renderFinance(pEnd){
   const box=document.getElementById('ac-fin-box'); if(!box) return;
@@ -4703,9 +4717,11 @@ function renderFinance(pEnd){
   const incArap=document.getElementById('ac-cash-arap')?document.getElementById('ac-cash-arap').checked:true;
   const CP=acCashPlan(incArap);
   document.getElementById('ac-cash-head').innerHTML='<tr><th>항목</th>'+CP.rows.map(r=>`<th style="text-align:right">${r.m.substring(2).replace('-','.')}</th>`).join('')+'</tr>';
-  document.getElementById('ac-cash-table').innerHTML=AC_CASH_LINES.map(([lab,fnc,b])=>fnc?`<tr style="${b?'background:var(--bg)':''}"><td style="${b?'font-weight:600':'padding-left:26px'};white-space:nowrap">${lab}</td>${CP.rows.map(r=>{ const x=Math.round(fnc(r)); return `<td style="text-align:right;${b?'font-weight:600;':''}${x<0?'color:var(--red)':''}">${x?acWon(x):''}</td>`; }).join('')}</tr>`:`<tr><td colspan="${CP.rows.length+1}" style="font-size:12px;color:var(--muted);font-weight:600">${lab}</td></tr>`).join('');
+  document.getElementById('ac-cash-table').innerHTML=AC_CASH_LINES.map(([lab,fnc,b,mu])=>fnc?`<tr style="${b?'background:var(--bg)':''}${mu?';color:var(--muted)':''}"><td style="${b?'font-weight:600':'padding-left:26px'};white-space:nowrap">${lab}</td>${CP.rows.map(r=>{ const x=Math.round(fnc(r)); return `<td style="text-align:right;${b?'font-weight:600;':''}${x<0&&!mu?'color:var(--red)':''}">${x?acWon(x):''}</td>`; }).join('')}</tr>`:`<tr><td colspan="${CP.rows.length+1}" style="font-size:12px;color:var(--muted);font-weight:600">${lab}</td></tr>`).join('');
   document.getElementById('ac-cash-sum').innerHTML = (CP.hasBal?`${CP.lastM.replace('-','.')}월말 통장 잔액 <b>${acWon(CP.opening)}원</b>에서 시작`:'<span style="color:var(--amber)">통장 잔액이 없어서 0원에서 시작했어요. 월말 잔액을 넣어 주세요.</span>')
-    + (CP.firstNeg?` · <span style="color:var(--red)">${CP.firstNeg.m.replace('-','.')}에 잔액이 마이너스가 돼요 (${acWon(CP.firstNeg.end)}원)</span>`:'');
+    + (CP.firstNeg?` · <span style="color:var(--red)">${CP.firstNeg.m.replace('-','.')}에 잔액이 마이너스가 돼요 (${acWon(CP.firstNeg.end)}원)</span>`:'')
+    + (Object.values(CP.fixFill||{}).some(x=>x)?`<br><span style="color:var(--muted)">앞으로의 월 고정비가 없어 인건비·이자·기타 고정비는 값이 있는 최근 3개월 평균으로 넣었어요.</span>`:'')
+    + ((CP.unsureRec||CP.unsurePay)?`<br><span style="color:var(--muted)">상태가 '미확인'인 받을 돈 ${acWon(CP.unsureRec)}원 · 줄 돈 ${acWon(CP.unsurePay)}원은 계획에 넣지 않았어요 (표 맨 아래). 확인되면 미수금·미지급으로 바꿔 주세요.</span>`:'');
   // 입력 목록
   const fr=acFinRows();
   document.getElementById('ac-fin-list').innerHTML = fr.length ? fr.slice().sort((a,b)=>AC_FIN_TYPES.indexOf(a.type)-AC_FIN_TYPES.indexOf(b.type)||((a.date||a.ym)<(b.date||b.ym)?-1:1)).map(x=>`<tr><td><span class="badge badge-gray">${H(x.type)}</span></td><td>${H(x.date||x.ym||'-')}</td><td>${H(x.item)}</td><td style="text-align:right">${neg(x.amt)}</td><td style="text-align:right">${x.cap?acWon(x.cap):''}</td><td style="font-size:12px">${H(x.memo)}</td>
@@ -4767,6 +4783,40 @@ function submitFin(){
   const row=[t, when, item, acNum(v('fn-amt')), v('fn-memo'), (old&&old[5])||new Date().toLocaleString('ko'), capShow&&v('fn-cap')!==''?acNum(v('fn-cap')):''];
   if(idx!=='') gasPost({action:'updateRow', sheet:'fin', index:Number(idx), data:row}, ()=>{ closeModal('modal-fin'); showToast('수정 완료'); });
   else gasPost({action:'addFin', data:row}, ()=>{ closeModal('modal-fin'); showToast('등록 완료'); });
+}
+
+
+// ── 회계 자료 화면: 표 제목을 누르면 펼치고, 다시 누르면 접기 (상태는 이 브라우저에 기억) ──
+const AC_FOLD_KEY='altteul_acct_fold';
+function acFoldState(){ try{ return JSON.parse(localStorage.getItem(AC_FOLD_KEY)||'{}')||{}; }catch(e){ return {}; } }
+function acFoldSave(st){ try{ localStorage.setItem(AC_FOLD_KEY, JSON.stringify(st)); }catch(e){} }
+function acFoldKey(title){ const n=[...title.childNodes].find(x=>x.nodeType===3 && x.textContent.trim()); return n?n.textContent.trim():title.textContent.trim().substring(0,20); }
+function acFoldApply(sec, folded){
+  if(!document.getElementById('ac-fold-style')){ const st=document.createElement('style'); st.id='ac-fold-style'; st.textContent='#page-acct .dash-section.ac-folded > :not(.dash-section-head){display:none !important} #page-acct .dash-section.ac-folded > .dash-section-head{margin-bottom:0} #page-acct .dash-section-title[data-fold]:hover{opacity:.75}'; document.head.appendChild(st); }
+  sec.classList.toggle('ac-folded', !!folded);
+  const ar=sec.querySelector('.ac-fold-arrow'); if(ar) ar.textContent=folded?'▸':'▾';
+}
+function acFoldInit(){
+  const page=document.getElementById('page-acct'); if(!page) return;
+  const st=acFoldState();
+  page.querySelectorAll('.dash-section').forEach(sec=>{
+    const title=sec.querySelector(':scope > .dash-section-head .dash-section-title'); if(!title) return;
+    const key=acFoldKey(title);
+    if(!title.dataset.fold){
+      title.dataset.fold=key;
+      title.style.cursor='pointer'; title.title='눌러서 펼치기·접기';
+      const ar=document.createElement('span'); ar.className='ac-fold-arrow'; ar.style.cssText='display:inline-block;width:14px;color:var(--muted);font-size:12px;margin-right:2px';
+      title.insertBefore(ar, title.firstChild);
+      title.addEventListener('click',()=>{ const s2=acFoldState(); const now=!(s2[key]!==false); s2[key]=!now; acFoldSave(s2); acFoldApply(sec, s2[key]!==false); });
+    }
+    acFoldApply(sec, st[key]!==false); // 처음에는 접힌 상태
+  });
+}
+function acFoldAll(folded){
+  const page=document.getElementById('page-acct'); if(!page) return;
+  const st=acFoldState();
+  page.querySelectorAll('.dash-section .dash-section-title[data-fold]').forEach(t=>{ st[t.dataset.fold]=folded; });
+  acFoldSave(st); acFoldInit();
 }
 
 function copyGasCode() {
