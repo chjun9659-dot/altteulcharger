@@ -694,6 +694,12 @@ tbody tr.expanded td{background:#f7f7f5}
         </div>
 
         <div class="dash-section" style="margin-top:20px">
+          <div class="dash-section-head"><span class="dash-section-title"><span class="title-bar"></span>일반경비 (계정별·월별) <span id="ac-exp-count" style="font-weight:400;color:var(--muted)"></span></span></div>
+          <div class="table-wrap" style="overflow-x:auto"><table><thead id="ac-exp-head"></thead><tbody id="ac-exp-table"></tbody></table></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px">사무실 임차료·통신비 등 충전기와 상관없는 비용이에요. 자산대장·재고에는 들어가지 않아요. 금액은 공급가액.</div>
+        </div>
+
+        <div class="dash-section" style="margin-top:20px">
           <div class="dash-section-head"><span class="dash-section-title"><span class="title-bar"></span>❗ 확인 필요 <span id="ac-issue-count" style="font-weight:400;color:var(--muted)"></span></span></div>
           <div class="table-wrap"><table><thead><tr><th style="width:130px">구분</th><th>내용</th></tr></thead><tbody id="ac-issue-table"></tbody></table></div>
         </div>
@@ -1155,6 +1161,7 @@ tbody tr.expanded td{background:#f7f7f5}
       <div class="form-grid">
         <div class="form-group"><label>일자 (세금계산서 작성일) *</label><input type="date" id="pu-date"></div>
         <div class="form-group"><label>품목 구분 *</label><select id="pu-cat" onchange="puCatChanged()"></select></div>
+        <div class="form-group" id="pu-acct-wrap" style="display:none"><label>계정 * <span style="font-weight:400">(일반경비)</span></label><select id="pu-acct"></select></div>
         <div class="form-group"><label>공급처 *</label><input type="text" id="pu-supplier" list="pu-supplier-list" placeholder="예: 스타코프, 지텔, 윤우테크"><datalist id="pu-supplier-list"></datalist></div>
         <div class="form-group"><label>공급처 사업자번호</label><input type="text" id="pu-bizno" placeholder="선택"></div>
         <div class="form-group"><label>품명</label><input type="text" id="pu-item" placeholder="예: 7kW 완속충전기"></div>
@@ -1213,7 +1220,7 @@ tbody tr.expanded td{background:#f7f7f5}
         <button class="btn" onclick="document.getElementById('pi-paste-wrap').style.display='block'">📋 붙여넣기 칸 열기</button>
       </div>
       <div id="pi-paste-wrap" style="display:none;margin-top:10px">
-        <textarea id="pi-paste" style="width:100%;min-height:90px;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:var(--radius)" placeholder="일자	공급처	품목구분	품명	수량	공급가액	부가세	증빙	연결단지	지급한회사	지급상태	비고"></textarea>
+        <textarea id="pi-paste" style="width:100%;min-height:90px;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:var(--radius)" placeholder="일자	공급처	품목구분	품명	수량	공급가액	부가세	증빙	연결단지	지급한회사	지급상태	비고	사업자번호	승인번호	계정과목"></textarea>
         <button class="btn" style="margin-top:6px" onclick="applyPurchasePaste()">붙여넣은 내용 읽기</button>
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:12.5px">
@@ -1224,7 +1231,7 @@ tbody tr.expanded td{background:#f7f7f5}
       </div>
       <div id="pi-summary" style="margin-top:10px;font-size:13px"></div>
       <div class="table-wrap" style="margin-top:8px;max-height:440px;overflow:auto">
-        <table><thead><tr><th><input type="checkbox" id="pi-check-all" checked onchange="piCheckAll(this.checked)"></th><th>일자</th><th>공급처</th><th>품명</th><th style="text-align:right">수량</th><th style="text-align:right">공급가액</th><th style="text-align:right">부가세</th><th>품목 구분</th><th>연결 단지</th><th>지급한 회사</th><th>지급</th><th>상태</th></tr></thead>
+        <table><thead><tr><th><input type="checkbox" id="pi-check-all" checked onchange="piCheckAll(this.checked)"></th><th>일자</th><th>공급처</th><th>품명</th><th style="text-align:right">수량</th><th style="text-align:right">공급가액</th><th style="text-align:right">부가세</th><th>품목 구분</th><th>연결 단지 / 계정</th><th>지급한 회사</th><th>지급</th><th>상태</th></tr></thead>
         <tbody id="pi-table"><tr><td colspan="12" style="text-align:center;padding:20px;color:var(--muted)">파일을 고르거나 붙여넣으면 미리보기가 나와요</td></tr></tbody></table>
       </div>
     </div>
@@ -3338,12 +3345,36 @@ window.addEventListener('load',fitA4);window.addEventListener('beforeprint',fitA
 // ═════════════════════════════════════════════════════════════════
 // 회계 자료: 매입 등록 · 단가 설정 · 자산대장 · 재고 · 세무사 송부 엑셀 (2026-12-24 추가)
 // 매입 시트 열: 0 일자, 1 공급처, 2 사업자번호, 3 품목구분, 4 품명, 5 수량, 6 공급가액, 7 부가세,
-//              8 증빙, 9 연결단지, 10 지급한회사, 11 지급상태, 12 승인번호, 13 비고, 14 등록일
+//              8 증빙, 9 연결단지, 10 지급한회사, 11 지급상태, 12 승인번호, 13 비고, 14 등록일, 15 계정과목(일반경비만)
+// 일반경비: 사무실 임차료·통신비 등 충전기와 상관없는 비용. 자산대장·재고·평균단가에는 넣지 않고 계정별·월별로만 합계
 // 단가설정 시트 열: 0 항목, 1 값, 2 비고, 3 수정일
 // 세무 판단(회계 구분·내용연수·상각 방법·보조금 처리)은 기본값이며 세무사 확인이 필요함
 // ═════════════════════════════════════════════════════════════════
 const AC_COMPANY = '알뜰에너지솔루션';
-const AC_CATS = ['충전기','i-SENSOR','시공비','영업비','한전불입금','기타 부대비용','보조금(차감)'];
+const AC_CATS = ['충전기','i-SENSOR','시공비','영업비','한전불입금','기타 부대비용','보조금(차감)','일반경비'];
+const AC_ACCOUNTS = ['임차료','통신비','소모품비','지급수수료','차량유지비','복리후생비','여비교통비','기업업무추진비(접대비)','광고선전비','전력비(충전 전기요금)','수도광열비','보험료','세금과공과','수선비','운반비','도서인쇄비','교육훈련비','외주용역비','기타'];
+// 공급처·품명으로 계정 짐작 (위에서부터 먼저 맞는 것)
+const AC_ACCT_RULES = [
+  [/전기요금|전력량|전기료/, '전력비(충전 전기요금)'],
+  [/임대료|임차료|월세|관리비|사무실/, '임차료'],
+  [/통신|인터넷|휴대폰|핸드폰|kt|케이티|sk브로드|skb|sk텔레콤|lg유플러스|엘지유플러스|lgu/, '통신비'],
+  [/주유|칼텍스|sk에너지|s-oil|에쓰오일|현대오일|오일뱅크|렌터카|렌트카|하이패스|도로공사|세차|정비|타이어|자동차/, '차량유지비'],
+  [/세무|회계|법무|특허|변리|노무|수수료|결제|pg|나이스|kcp|토스페이|이니시스|인증|등기/, '지급수수료'],
+  [/광고|홍보|마케팅|네이버|블로그|현수막|전단/, '광고선전비'],
+  [/택시|코레일|철도|고속버스|항공|호텔|숙박|교통/, '여비교통비'],
+  [/보험/, '보험료'],
+  [/협회|조합|회비|공과/, '세금과공과'],
+  [/택배|화물|운송|퀵|로지스|물류|용달/, '운반비'],
+  [/인쇄|출력|명함|도서|서점/, '도서인쇄비'],
+  [/교육|강의|연수/, '교육훈련비'],
+  [/개발|용역|소프트웨어|앱|웹|호스팅|클라우드|서버/, '외주용역비'],
+  [/수리|수선/, '수선비'],
+  [/수도|가스/, '수도광열비'],
+  [/쿠팡|다이소|오피스|문구|소모품|마트|사무용품/, '소모품비'],
+  [/식당|식대|음식|커피|카페|베이커리|도시락|푸드|치킨|피자|김밥/, '복리후생비']
+];
+function acGuessAcct(sup, item){ const t=(String(sup||'')+' '+String(item||'')).toLowerCase(); const f=AC_ACCT_RULES.find(([re])=>re.test(t)); return f?f[1]:'기타'; }
+function acNormAcct(a){ const t=String(a||'').trim(); if(!t) return ''; return AC_ACCOUNTS.find(x=>x===t||x.startsWith(t)||t.startsWith(x.replace(/\(.*\)/,'')))||t; }
 const AC_PROOFS = ['세금계산서','계산서','카드','현금영수증','간이영수증','미수취'];
 const AC_PAID = ['지급완료','일부지급','미지급','미확인'];
 const AC_LIVES = [3,4,5,6,8,10];
@@ -3438,7 +3469,7 @@ function acCompute(pStart, pEnd){
   const sites=acSites();
   const keyset=new Set(sites.map(s=>s.key));
   const nameToKey={}; sites.forEach(s=>{ if(!nameToKey[s.name]) nameToKey[s.name]=s.key; });
-  const buys=(DB.purchases||[]).map((r,i)=>({r,i,date:acDate(r[0]),cat:String(r[3]||'').trim(),site:String(r[9]||'').trim(),qty:acNum(r[5]),amt:acNum(r[6]),vat:acNum(r[7])}));
+  const buys=(DB.purchases||[]).map((r,i)=>({r,i,date:acDate(r[0]),cat:String(r[3]||'').trim(),site:String(r[9]||'').trim(),qty:acNum(r[5]),amt:acNum(r[6]),vat:acNum(r[7]),acct:String(r[15]||'').trim()}));
   const upto=buys.filter(b=>b.date && b.date<=pEnd);
   const resolveSite=s=> keyset.has(s)?s:(nameToKey[s]||'');
 
@@ -3461,7 +3492,7 @@ function acCompute(pStart, pEnd){
     const r=s.r, {cls,installed}=acClassify(r,pEnd);
     const qty=acNum(r[3]);
     const direct={}; AC_CATS.forEach(c=>direct[c]=0);
-    upto.filter(b=>resolveSite(b.site)===s.key).forEach(b=>{ if(direct[b.cat]!==undefined) direct[b.cat]+=b.amt; else direct['기타 부대비용']+=b.amt; });
+    upto.filter(b=>b.cat!=='일반경비' && resolveSite(b.site)===s.key).forEach(b=>{ if(direct[b.cat]!==undefined) direct[b.cat]+=b.amt; else direct['기타 부대비용']+=b.amt; });
     const basis=[];
     // 기기값
     let dev=direct['충전기'];
@@ -3522,6 +3553,8 @@ function acCompute(pStart, pEnd){
   assets.filter(a=>a.instEst && /윤우/.test(a.builder)).forEach(a=>add('시공비',`${a.key}: 시공비를 단가로 추정했어요. 윤우테크 세금계산서를 받으면 매입으로 넣어 주세요.`));
   buys.filter(b=>b.site && !resolveSite(b.site)).forEach(b=>add('연결 단지',`${b.date} ${b.r[1]||''} ${acWon(b.amt)}원: 연결 단지 '${b.site}'를 단지 목록에서 못 찾았어요.`));
   inPeriod.filter(b=>['시공비','영업비','한전불입금'].includes(b.cat) && !resolveSite(b.site)).forEach(b=>add('연결 단지',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt)}원: 어느 단지 비용인지 비어 있어요.`));
+  inPeriod.filter(b=>b.cat==='기타 부대비용' && !resolveSite(b.site)).forEach(b=>add('품목',`${b.date} ${b.r[1]||''} 기타 부대비용 ${acWon(b.amt)}원: 단지가 비어 있어 어디에도 안 들어갔어요. 충전기 설치 비용이면 단지를, 사무실 등 일반 비용이면 품목을 일반경비로 바꿔 주세요.`));
+  inPeriod.filter(b=>b.cat==='일반경비' && !b.acct).forEach(b=>add('계정',`${b.date} ${b.r[1]||''} 일반경비 ${acWon(b.amt)}원: 계정이 비어 있어요.`));
   inPeriod.filter(b=>['충전기','i-SENSOR'].includes(b.cat) && !(b.qty>0) && !resolveSite(b.site)).forEach(b=>add('수량',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt)}원: 수량이 없어 평균단가에서 빠졌어요.`));
   inPeriod.filter(b=>String(b.r[8]||'')==='미수취').forEach(b=>add('증빙 미수취',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt+b.vat)}원: 세금계산서를 아직 못 받았어요.`));
   inPeriod.filter(b=>['미지급','일부지급','미확인'].includes(String(b.r[11]||''))).forEach(b=>add('지급',`${b.date} ${b.r[1]||''} ${acWon(b.amt+b.vat)}원: 지급 상태 '${b.r[11]}'.`));
@@ -3532,7 +3565,12 @@ function acCompute(pStart, pEnd){
   if(isLeft<0) add('i-SENSOR 재고',`출고(${isOut})가 입고(${isIn})보다 많아요. 입고 기록을 확인해 주세요.`);
   if(!P._set.life) add('상각','내용연수 5년·정액법은 기본값이에요. 세무사님께 확인 후 단가·상각 설정에서 바꿔 주세요.');
 
-  return {P, sites, assets, stock, UC, US, isOutList, isEstUsed, inPeriod, buys, issues, regCount, pStart, pEnd};
+  const expRows=inPeriod.filter(b=>b.cat==='일반경비');
+  const months=ymList(pStart.substring(0,7), pEnd.substring(0,7));
+  const expByAcct={};
+  expRows.forEach(b=>{ const a=b.acct||'(계정 없음)'; const ym=b.date.substring(0,7); expByAcct[a]=expByAcct[a]||{total:0,vat:0,cnt:0,m:{}}; const e=expByAcct[a]; e.total+=b.amt; e.vat+=b.vat; e.cnt++; e.m[ym]=(e.m[ym]||0)+b.amt; });
+  const expAccts=AC_ACCOUNTS.concat(Object.keys(expByAcct).filter(a=>!AC_ACCOUNTS.includes(a))).filter(a=>expByAcct[a]);
+  return {expRows, months, expByAcct, expAccts, P, sites, assets, stock, UC, US, isOutList, isEstUsed, inPeriod, buys, issues, regCount, pStart, pEnd};
 }
 
 // ── 기간 ──
@@ -3580,7 +3618,8 @@ function renderAcct(){
   const sumBuy=C.inPeriod.filter(b=>b.cat!=='보조금(차감)').reduce((s,b)=>s+b.amt,0);
   const sumVat=C.inPeriod.filter(b=>b.cat!=='보조금(차감)').reduce((s,b)=>s+b.vat,0);
   document.getElementById('ac-s-buy').textContent=acWon(sumBuy);
-  document.getElementById('ac-s-buy-sub').textContent=`원 · 부가세 ${acWon(sumVat)}원 · ${C.inPeriod.length}건`;
+  const sumExp=C.expRows.reduce((s,b)=>s+b.amt,0);
+  document.getElementById('ac-s-buy-sub').textContent=`원 · 충전기 관련 ${acWon(sumBuy-sumExp)} · 일반경비 ${acWon(sumExp)} · 부가세 ${acWon(sumVat)}`;
   const fa=C.assets.filter(a=>a.cls==='유형자산');
   document.getElementById('ac-s-asset').textContent=acWon(fa.reduce((s,a)=>s+a.net,0));
   document.getElementById('ac-s-asset-sub').textContent=`원 · ${fa.length}개 단지 ${fa.reduce((s,a)=>s+a.qty,0)}대 · 당기 상각 ${acWon(fa.reduce((s,a)=>s+a.dep.cur,0))}원`;
@@ -3614,6 +3653,18 @@ function renderAcct(){
     <td style="text-align:right">${acWon(x.unit)}</td><td style="text-align:right"><strong>${acWon(x.amt)}</strong></td><td>${srcTxt[x.src]||''}</td></tr>`).join('');
   document.getElementById('ac-stock-note').textContent=`충전기: 입고 시트 − 설치된 단지의 설치대수 합계 (충전기 현황 등록 ${C.regCount}대) · i-SENSOR: 아이센서 입고 − 출고${C.isEstUsed?` (출고 기록 없는 단지 추정 ${C.isEstUsed}개 포함)`:''}`;
 
+  // 일반경비 (계정별 × 월별)
+  const eh=document.getElementById('ac-exp-head'), et=document.getElementById('ac-exp-table');
+  if(eh && et){
+    const ms=C.months;
+    eh.innerHTML='<tr><th>계정</th>'+ms.map(m=>`<th style="text-align:right">${+m.substring(5,7)}월</th>`).join('')+'<th style="text-align:right">합계</th><th style="text-align:right">부가세</th></tr>';
+    const rowsE=C.expAccts.map(a=>{ const e=C.expByAcct[a]; return `<tr><td><strong style="font-weight:500">${H(a)}</strong> <span style="color:var(--muted);font-size:11px">${e.cnt}건</span></td>${ms.map(m=>`<td style="text-align:right">${e.m[m]?acWon(e.m[m]):''}</td>`).join('')}<td style="text-align:right"><strong>${acWon(e.total)}</strong></td><td style="text-align:right">${acWon(e.vat)}</td></tr>`; });
+    const tot=ms.map(m=>C.expAccts.reduce((s,a)=>s+(C.expByAcct[a].m[m]||0),0));
+    et.innerHTML = rowsE.length ? rowsE.join('')+`<tr style="background:var(--bg)"><td><strong>합계</strong></td>${tot.map(x=>`<td style="text-align:right"><strong>${x?acWon(x):''}</strong></td>`).join('')}<td style="text-align:right"><strong>${acWon(sumExp)}</strong></td><td style="text-align:right"><strong>${acWon(C.expRows.reduce((s,b)=>s+b.vat,0))}</strong></td></tr>`
+      : `<tr><td colspan="${ms.length+3}" style="text-align:center;padding:14px;color:var(--muted)">기간 안 일반경비가 없어요 — 매입 등록에서 품목을 '일반경비'로 고르고 계정을 정해 주세요</td></tr>`;
+    document.getElementById('ac-exp-count').textContent=`(${C.expRows.length}건 · 공급가액 ${acWon(sumExp)}원)`;
+  }
+
   // 확인 필요
   document.getElementById('ac-issue-count').textContent=`(${C.issues.length}건)`;
   document.getElementById('ac-issue-table').innerHTML=C.issues.length
@@ -3622,16 +3673,16 @@ function renderAcct(){
 
   // 매입 목록
   const catF=v('ac-cat-filter'), q=v('ac-search').toLowerCase();
-  const rows=C.inPeriod.filter(b=>(!catF||b.cat===catF) && (!q || [b.r[1],b.r[4],b.r[9],b.r[10],b.r[13]].join(' ').toLowerCase().includes(q)))
+  const rows=C.inPeriod.filter(b=>(!catF||b.cat===catF) && (!q || [b.r[1],b.r[4],b.r[9],b.r[10],b.r[13],b.acct].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:b.i-a.i);
   const tAmt=rows.reduce((s,b)=>s+(b.cat==='보조금(차감)'?0:b.amt),0), tVat=rows.reduce((s,b)=>s+(b.cat==='보조금(차감)'?0:b.vat),0);
   document.getElementById('ac-buy-count').textContent=`(${rows.length}건 · 공급가액 ${acWon(tAmt)}원 · 부가세 ${acWon(tVat)}원)`;
   const bt=document.getElementById('ac-buy-table');
   if(!gasHasAcct){ bt.innerHTML='<tr><td colspan="12" style="text-align:center;padding:16px;color:var(--red)">⚠ 매입 기능을 쓰려면 Apps Script 재배포가 필요합니다 (설정 → Apps Script 코드 복사 → 배포 관리 → 새 버전).</td></tr>'; return; }
   bt.innerHTML = rows.length ? rows.map(b=>{ const r=b.r; const paid=String(r[11]||''); const proof=String(r[8]||'');
-    return `<tr><td>${b.date.replace(/-/g,'.')}</td><td>${H(r[1])}</td><td><span class="badge badge-gray">${H(b.cat)}</span></td><td>${H(r[4])}</td>
+    return `<tr><td>${b.date.replace(/-/g,'.')}</td><td>${H(r[1])}</td><td><span class="badge ${b.cat==='일반경비'?'badge-purple':'badge-gray'}">${H(b.cat)}</span>${b.cat==='일반경비'?`<div style="font-size:11px;color:var(--muted)">${H(b.acct||'계정 없음')}</div>`:''}</td><td>${H(r[4])}</td>
     <td style="text-align:right">${b.qty||''}</td><td style="text-align:right">${b.cat==='보조금(차감)'?'−':''}${acWon(b.amt)}</td><td style="text-align:right">${acWon(b.vat)}</td>
-    <td>${proof==='미수취'?'<span class="badge badge-red">미수취</span>':H(proof)}</td><td>${H(b.site||'재고·공통')}</td><td>${H(r[10])}</td>
+    <td>${proof==='미수취'?'<span class="badge badge-red">미수취</span>':H(proof)}</td><td>${H(b.cat==='일반경비'?'-':(b.site||'재고·공통'))}</td><td>${H(r[10])}</td>
     <td>${paid==='지급완료'?'<span class="badge badge-green">완료</span>':paid?`<span class="badge badge-amber">${H(paid)}</span>`:'-'}</td>
     <td style="white-space:nowrap"><button class="btn" style="font-size:11px;padding:3px 8px" onclick="openPurchase(${b.i})">✏️</button>
     <button class="btn btn-danger" style="font-size:11px;padding:3px 8px" onclick="confirmDelete('purchase',${b.i},'${escAttr((b.date+' '+(r[1]||'')+' '+acWon(b.amt)+'원').replace(/'/g,''))}')">🗑</button></td></tr>`; }).join('')
@@ -3656,6 +3707,7 @@ function openPurchase(idx){
   acFillSelect('pu-proof', AC_PROOFS, isEdit?String(r[8]||''):'세금계산서');
   acFillSelect('pu-paid', AC_PAID, isEdit?String(r[11]||''):'지급완료');
   acFillSelect('pu-site', acSiteOptions(), isEdit?String(r[9]||''):'', '재고·공통 (단지 지정 안 함)');
+  acFillSelect('pu-acct', AC_ACCOUNTS, isEdit?String(r[15]||''):'', '계정 선택...');
   const sup=[...new Set((DB.purchases||[]).map(x=>String(x[1]||'').trim()).filter(Boolean).concat(['스타코프','더메타에너지','지텔','윤우테크','한국전력공사']))];
   document.getElementById('pu-supplier-list').innerHTML=sup.map(s=>`<option value="${escAttr(s)}">`).join('');
   document.getElementById('pu-date').value = isEdit?acDate(r[0]):acToday();
@@ -3675,6 +3727,10 @@ function puAutoVat(){ if(!puVatTouched){ const a=acNum(v('pu-amt')); document.ge
 function puShowTotal(){ document.getElementById('pu-total').textContent=acWon(acNum(v('pu-amt'))+acNum(v('pu-vat'))); }
 function puCatChanged(){
   const c=v('pu-cat'), h=document.getElementById('pu-hint');
+  const isExp=c==='일반경비';
+  document.getElementById('pu-acct-wrap').style.display=isExp?'':'none';
+  const siteSel=document.getElementById('pu-site'); siteSel.disabled=isExp; if(isExp) siteSel.value='';
+  if(isExp && !v('pu-acct')){ const g=acGuessAcct(v('pu-supplier'),v('pu-item')); if(g!=='기타') document.getElementById('pu-acct').value=g; }
   const t={
     '충전기':'창고에 들어온 충전기는 연결 단지를 비워 두세요 (재고 → 평균단가로 단지에 배분). 한 단지용으로 따로 산 경우만 단지를 고르세요. 수량을 꼭 넣어 주세요.',
     'i-SENSOR':'지텔 등에서 받은 i-SENSOR. 재고로 산 것은 단지를 비워 두세요. 수량을 꼭 넣어 주세요.',
@@ -3682,7 +3738,8 @@ function puCatChanged(){
     '영업비':'영업 수수료. 단지를 골라 주세요.',
     '한전불입금':'한전 불입금(전기 인입 비용). 단지를 골라 주세요. 영수증이면 증빙을 현금영수증/간이영수증으로.',
     '기타 부대비용':'캐노피·스탠드·라우터 등 단지 설치에 든 기타 비용.',
-    '보조금(차감)':'받은 보조금. 공급가액 칸에 받은 금액을 넣으면 그 단지 취득가액에서 빠져요.'
+    '보조금(차감)':'받은 보조금. 공급가액 칸에 받은 금액을 넣으면 그 단지 취득가액에서 빠져요.',
+    '일반경비':'사무실 임차료·통신비·차량·수수료처럼 충전기와 상관없는 비용. 계정을 골라 주세요. 자산대장·재고에는 안 들어가고 일반경비 표에만 합계돼요.'
   }[c]||'';
   h.textContent=t;
 }
@@ -3690,11 +3747,12 @@ function purchaseRowFromForm(old){
   const amt=acNum(v('pu-amt')); const vatRaw=v('pu-vat');
   return [v('pu-date'), v('pu-supplier'), v('pu-bizno'), v('pu-cat'), v('pu-item'), v('pu-qty')===''?'':acNum(v('pu-qty')), amt,
     vatRaw===''?Math.round(amt*0.1):acNum(vatRaw), v('pu-proof'), v('pu-site'), v('pu-payer')||AC_COMPANY, v('pu-paid'), v('pu-appr'), v('pu-memo'),
-    (old&&old[14])||new Date().toLocaleString('ko')];
+    (old&&old[14])||new Date().toLocaleString('ko'), v('pu-cat')==='일반경비'?v('pu-acct'):''];
 }
 function submitPurchase(){
   if(!gasHasAcct){ showToast('먼저 Apps Script를 v9로 재배포해 주세요'); return; }
   if(!v('pu-date')||!v('pu-supplier')||!v('pu-amt')){ showToast('일자·공급처·공급가액은 꼭 넣어 주세요'); return; }
+  if(v('pu-cat')==='일반경비' && !v('pu-acct')){ showToast('일반경비는 계정을 골라 주세요'); return; }
   if(['충전기','i-SENSOR'].includes(v('pu-cat')) && !v('pu-site') && !(acNum(v('pu-qty'))>0)){ showToast('재고로 산 충전기·i-SENSOR는 수량을 넣어 주세요'); return; }
   const idx=v('pu-edit-idx');
   if(idx!==''){
@@ -3739,13 +3797,15 @@ async function saveAcctPrice(){
 function acGuessCat(sup, item){
   const t=(String(sup||'')+' '+String(item||'')).toLowerCase();
   if(/보조금/.test(t)) return '보조금(차감)';
-  if(/한국전력|한전|불입/.test(t)) return '한전불입금';
+  if(/전기요금|전력량|전기료/.test(t)) return '일반경비';
+  if(/불입|시설부담|인입/.test(t) || (/한국전력|한전/.test(t) && /공사|설비|신청/.test(t))) return '한전불입금';
+  if(/한국전력|한전/.test(t)) return '일반경비';
   if(/시공|공사|설치/.test(t)) return '시공비';
   if(/센서|sensor|지텔/.test(t)) return 'i-SENSOR';
   if(/충전기|스타코프|starkoff|더메타|kw/.test(t)) return '충전기';
   if(/전기/.test(t)) return '시공비';
-  if(/영업|수수료|중개/.test(t)) return '영업비';
-  return '기타 부대비용';
+  if(/영업|중개/.test(t) && !/세무|회계|결제|카드/.test(t)) return '영업비';
+  return '일반경비';
 }
 function acGuessSite(text){
   const t=String(text||'').replace(/\s/g,'');
@@ -3753,7 +3813,7 @@ function acGuessSite(text){
   const s=acSites().find(s=>s.name.length>=3 && t.includes(s.name.replace(/\s/g,'')));
   return s?s.key:'';
 }
-function acNormCat(c){ const t=String(c||'').trim(); if(!t) return ''; const f=AC_CATS.find(x=>x===t || x.replace(/[()\s]/g,'')===t.replace(/[()\s]/g,'')); if(f) return f; if(/센서/i.test(t)) return 'i-SENSOR'; if(/충전/.test(t)) return '충전기'; if(/시공|공사/.test(t)) return '시공비'; if(/영업/.test(t)) return '영업비'; if(/한전/.test(t)) return '한전불입금'; if(/보조/.test(t)) return '보조금(차감)'; return '기타 부대비용'; }
+function acNormCat(c){ const t=String(c||'').trim(); if(!t) return ''; const f=AC_CATS.find(x=>x===t || x.replace(/[()\s]/g,'')===t.replace(/[()\s]/g,'')); if(f) return f; if(/센서/i.test(t)) return 'i-SENSOR'; if(/충전/.test(t)) return '충전기'; if(/시공|공사/.test(t)) return '시공비'; if(/영업/.test(t)) return '영업비'; if(/한전/.test(t)) return '한전불입금'; if(/보조/.test(t)) return '보조금(차감)'; if(/일반|경비/.test(t)) return '일반경비'; return '기타 부대비용'; }
 function acMatchSite(name){ const n=String(name||'').trim(); if(!n) return ''; const ss=acSites(); const f=ss.find(s=>s.key===n)||ss.find(s=>s.name===n); return f?f.key:n; }
 
 function openPurchaseImport(){
@@ -3806,7 +3866,7 @@ function piParseHometax(aoa,h,fname){
     const cat=acGuessCat(sup,item);
     const appr=cAppr>=0?String(r[cAppr]||'').trim():'';
     const kind=cKind>=0?String(r[cKind]||''):'';
-    out.push({date, sup, bizno:cBiz>=0?String(r[cBiz]||'').trim():'', item, qty:(['충전기','i-SENSOR'].includes(cat)&&qtyRaw)?qtyRaw:'', amt, vat,
+    out.push({acct: cat==='일반경비'?acGuessAcct(sup,item):'', date, sup, bizno:cBiz>=0?String(r[cBiz]||'').trim():'', item, qty:(['충전기','i-SENSOR'].includes(cat)&&qtyRaw)?qtyRaw:'', amt, vat,
       proof:isPlain?'계산서':'세금계산서', cat, site:acGuessSite(item), payer:AC_COMPANY, paid:'미확인', appr, memo:/수정/.test(kind)?'수정세금계산서':'',
       dup: appr && exist.has(appr), on: !(appr && exist.has(appr))});
   }
@@ -3827,7 +3887,7 @@ function piParseTemplate(rows){
     const amt=acNum(r[5]); const vatRaw=String(r[6]??'').trim();
     const cat=acNormCat(r[2])||acGuessCat(r[1],r[3]);
     const appr=String(r[13]||'').trim();
-    out.push({date, sup:String(r[1]||'').trim(), bizno:String(r[12]||'').trim(), item:String(r[3]||'').trim(), qty:String(r[4]??'').trim()===''?'':acNum(r[4]), amt,
+    out.push({acct: cat==='일반경비'?(acNormAcct(r[14])||acGuessAcct(r[1],r[3])):'', date, sup:String(r[1]||'').trim(), bizno:String(r[12]||'').trim(), item:String(r[3]||'').trim(), qty:String(r[4]??'').trim()===''?'':acNum(r[4]), amt,
       vat: vatRaw===''?Math.round(amt*0.1):acNum(vatRaw), proof:AC_PROOFS.includes(String(r[7]||'').trim())?String(r[7]).trim():'세금계산서', cat,
       site:acMatchSite(r[8]), payer:String(r[9]||'').trim()||AC_COMPANY, paid:AC_PAID.includes(String(r[10]||'').trim())?String(r[10]).trim():'지급완료',
       appr, memo:String(r[11]||'').trim(), dup: appr && exist.has(appr), on: !(appr && exist.has(appr))});
@@ -3853,20 +3913,21 @@ function piRender(){
     <td style="white-space:nowrap">${x.date}</td><td>${escHtml(x.sup)}</td><td style="max-width:180px;font-size:12px">${escHtml(x.item)}</td>
     <td style="text-align:right"><input type="number" value="${x.qty}" style="width:60px" onchange="piRows[${i}].qty=this.value===''?'':acNum(this.value)"></td>
     <td style="text-align:right">${acWon(x.amt)}</td><td style="text-align:right">${acWon(x.vat)}</td>
-    <td><select onchange="piRows[${i}].cat=this.value">${opt(AC_CATS,x.cat)}</select></td>
-    <td><select style="max-width:170px" onchange="piRows[${i}].site=this.value">${opt(siteOpts,x.site,'재고·공통')}</select></td>
+    <td><select onchange="piSetCat(${i},this.value)">${opt(AC_CATS,x.cat)}</select></td>
+    <td>${x.cat==='일반경비'?`<select style="max-width:150px" onchange="piRows[${i}].acct=this.value">${opt(AC_ACCOUNTS,x.acct,'계정 선택')}</select>`:`<select style="max-width:170px" onchange="piRows[${i}].site=this.value">${opt(siteOpts,x.site,'재고·공통')}</select>`}</td>
     <td><input value="${escAttr(x.payer)}" list="pu-payer-list" style="width:120px" onchange="piRows[${i}].payer=this.value"></td>
     <td><select onchange="piRows[${i}].paid=this.value">${opt(AC_PAID,x.paid)}</select></td>
     <td style="font-size:11.5px">${x.dup?'<span class="badge badge-gray">이미 있음</span>':'<span class="badge badge-green">새 건</span>'}</td></tr>`).join('');
   piCount();
 }
+function piSetCat(i,c){ const x=piRows[i]; x.cat=c; if(c==='일반경비'){ x.site=''; if(!x.acct) x.acct=acGuessAcct(x.sup,x.item); } else x.acct=''; piRender(); }
 function piCount(){ const n=piRows.filter(x=>x.on).length; const b=document.getElementById('pi-save'); b.disabled=!n; b.textContent=n?`선택한 ${n}건 저장`:'선택한 줄 저장'; }
 function piCheckAll(on){ piRows.forEach(x=>x.on=on); piRender(); }
 function piApplyAll(){ const p=v('pi-all-payer'), s=v('pi-all-paid'); piRows.forEach(x=>{ if(!x.on) return; if(p) x.payer=p; if(s) x.paid=s; }); piRender(); }
 async function savePurchaseImport(){
   const sel=piRows.filter(x=>x.on); if(!sel.length) return;
   const now=new Date().toLocaleString('ko');
-  const rows=sel.map(x=>[x.date, x.sup, x.bizno, x.cat, x.item, x.qty, x.amt, x.vat, x.proof, x.site, x.payer||AC_COMPANY, x.paid, x.appr, x.memo, now]);
+  const rows=sel.map(x=>[x.date, x.sup, x.bizno, x.cat, x.item, x.qty, x.amt, x.vat, x.proof, x.cat==='일반경비'?'':x.site, x.payer||AC_COMPANY, x.paid, x.appr, x.memo, now, x.cat==='일반경비'?(x.acct||''):'']);
   const btn=document.getElementById('pi-save'); btn.disabled=true; btn.textContent='저장 중...';
   try{
     for(let i=0;i<rows.length;i+=100){
@@ -3878,12 +3939,13 @@ async function savePurchaseImport(){
 }
 function downloadPurchaseTemplate(){
   skLoadLib(()=>{
-    const head=['일자','공급처','품목구분','품명','수량','공급가액','부가세','증빙','연결단지','지급한회사','지급상태','비고','사업자번호','승인번호'];
+    const head=['일자','공급처','품목구분','품명','수량','공급가액','부가세','증빙','연결단지','지급한회사','지급상태','비고','사업자번호','승인번호','계정과목(일반경비만)'];
     const ex=[['2026-08-12','스타코프','충전기','7kW 완속충전기',50,'','','세금계산서','',AC_COMPANY,'지급완료','알뜰 창고 입고 (금액 넣기)','',''],
-              ['2026-11-30','윤우테크','시공비','밤섬현대힐스테이트 5기 시공',5,'','','미수취','밤섬현대힐스테이트','윤우테크','미지급','세금계산서 받을 예정','','']];
-    const help=[['칸 설명'],['일자: 세금계산서 작성일 (2026-08-12)'],['품목구분: '+AC_CATS.join(' / ')],['연결단지: ERP 단지명 그대로. 재고로 산 충전기·i-SENSOR는 비워 두기'],['증빙: '+AC_PROOFS.join(' / ')],['지급상태: '+AC_PAID.join(' / ')],['부가세: 비우면 공급가액의 10%'],['단지 목록: '+acSites().map(s=>s.key).join(', ')]];
+              ['2026-11-30','윤우테크','시공비','밤섬현대힐스테이트 5기 시공',5,'','','미수취','밤섬현대힐스테이트','윤우테크','미지급','세금계산서 받을 예정','','',''],
+              ['2026-12-05','주식회사 케이티','일반경비','사무실 인터넷',1,'','','세금계산서','',AC_COMPANY,'지급완료','','','','통신비']];
+    const help=[['칸 설명'],['일자: 세금계산서 작성일 (2026-08-12)'],['품목구분: '+AC_CATS.join(' / ')],['연결단지: ERP 단지명 그대로. 재고로 산 충전기·i-SENSOR는 비워 두기'],['증빙: '+AC_PROOFS.join(' / ')],['지급상태: '+AC_PAID.join(' / ')],['부가세: 비우면 공급가액의 10%'],['계정과목: 품목구분이 일반경비일 때만 — '+AC_ACCOUNTS.join(' / ')],['단지 목록: '+acSites().map(s=>s.key).join(', ')]];
     const wb=XLSX.utils.book_new();
-    const ws=XLSX.utils.aoa_to_sheet([head,...ex]); ws['!cols']=head.map((h,i)=>({wch:[12,16,12,24,6,12,10,10,22,16,10,24,14,26][i]}));
+    const ws=XLSX.utils.aoa_to_sheet([head,...ex]); ws['!cols']=head.map((h,i)=>({wch:[12,16,12,24,6,12,10,10,22,16,10,24,14,26,18][i]}));
     XLSX.utils.book_append_sheet(wb,ws,'매입 붙여넣기');
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(help),'설명');
     XLSX.writeFile(wb,'알뜰_매입_붙여넣기_양식.xlsx');
@@ -3910,6 +3972,7 @@ function exportAcctXlsx(){
       ['■ 단지별 회계 구분 합계'],['회계 구분','단지 수','충전기 대수','취득가액','보조금','순취득가액','당기 상각비','상각 누계'],...byCls,[],
       ['■ 재고 ('+pe+' 기준)'],['품목','남은 수량','평균단가','재고 금액','단가 근거'],...C.stock.map(x=>[x.item,x.left,R(x.unit),R(x.amt),({평균:'재고 매입 평균',추정:'단가 설정값',없음:'단가 없음'})[x.src]]),[],
       ['■ 기간 매입 (품목별)'],['품목','건수','공급가액','부가세'],...buyCat,[],
+      ['■ 일반경비 (계정별, 자산대장과 별도)'],['계정','건수','공급가액','부가세'],...C.expAccts.map(a=>[a,C.expByAcct[a].cnt,R(C.expByAcct[a].total),R(C.expByAcct[a].vat)]),[],
       ['■ 지급한 회사별 (부가세 포함)'],['지급한 회사','금액'],...Object.entries(payers).map(([k,x])=>[k,R(x)]),[],
       ['■ 세금계산서 미수취', noProof.length+'건', R(noProof.reduce((s,b)=>s+b.amt+b.vat,0))],
       ['■ 미지급·미확인', unpaid.length+'건', R(unpaid.reduce((s,b)=>s+b.amt+b.vat,0))],
@@ -3936,10 +3999,21 @@ function exportAcctXlsx(){
       [],['※ 운영형 단지에 설치할 예정인 재고를 저장품·건설중인자산으로 볼지는 세무사 판단']],[12,10,12,10,12,14,14,40]);
 
     // 5 매입목록
-    const ph=['일자','공급처','사업자번호','품목구분','품명','수량','공급가액','부가세','합계','증빙','연결 단지','지급한 회사','지급 상태','승인번호','비고'];
-    const pr=C.inPeriod.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.i-b.i).map(b=>[b.date,b.r[1]||'',String(b.r[2]||''),b.cat,b.r[4]||'',b.qty||'',R(b.amt),R(b.vat),R(b.amt+b.vat),b.r[8]||'',b.site||'재고·공통',b.r[10]||AC_COMPANY,b.r[11]||'',String(b.r[12]||''),b.r[13]||'']);
+    const ph=['일자','공급처','사업자번호','품목구분','품명','수량','공급가액','부가세','합계','증빙','연결 단지','지급한 회사','지급 상태','승인번호','비고','계정과목'];
+    const pr=C.inPeriod.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.i-b.i).map(b=>[b.date,b.r[1]||'',String(b.r[2]||''),b.cat,b.r[4]||'',b.qty||'',R(b.amt),R(b.vat),R(b.amt+b.vat),b.r[8]||'',b.site||'재고·공통',b.r[10]||AC_COMPANY,b.r[11]||'',String(b.r[12]||''),b.r[13]||'',b.cat==='일반경비'?(b.acct||''):'']);
     const prBuy=pr.filter(r=>r[3]!=='보조금(차감)'), prSub=pr.filter(r=>r[3]==='보조금(차감)');
-    sheet('매입목록',[title,period,ph,...pr,['합계 (보조금 제외)','','','','','',prBuy.reduce((s,r)=>s+r[6],0),prBuy.reduce((s,r)=>s+r[7],0),prBuy.reduce((s,r)=>s+r[8],0)],...(prSub.length?[['보조금 합계','','','','','',prSub.reduce((s,r)=>s+r[6],0)]]:[])],[11,18,14,12,26,6,13,11,13,10,22,16,10,26,26]);
+    sheet('매입목록',[title,period,ph,...pr,['합계 (보조금 제외)','','','','','',prBuy.reduce((s,r)=>s+r[6],0),prBuy.reduce((s,r)=>s+r[7],0),prBuy.reduce((s,r)=>s+r[8],0)],...(prSub.length?[['보조금 합계','','','','','',prSub.reduce((s,r)=>s+r[6],0)]]:[])],[11,18,14,12,26,6,13,11,13,10,22,16,10,26,26,16]);
+
+    // 일반경비 (계정 × 월 + 내역)
+    const em=C.months;
+    const eHead=['계정',...em.map(m=>m.replace('-','.')),'합계','부가세','건수'];
+    const eRows=C.expAccts.map(a=>{ const e=C.expByAcct[a]; return [a,...em.map(m=>R(e.m[m]||0)),R(e.total),R(e.vat),e.cnt]; });
+    const eTot=['합계',...em.map((m,j)=>eRows.reduce((s,r)=>s+r[j+1],0)),eRows.reduce((s,r)=>s+r[em.length+1],0),eRows.reduce((s,r)=>s+r[em.length+2],0),eRows.reduce((s,r)=>s+r[em.length+3],0)];
+    const eList=C.expRows.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.i-b.i).map(b=>[b.date,b.acct||'(계정 없음)',b.r[1]||'',String(b.r[2]||''),b.r[4]||'',R(b.amt),R(b.vat),R(b.amt+b.vat),b.r[8]||'',b.r[10]||AC_COMPANY,b.r[11]||'',b.r[13]||'']);
+    sheet('일반경비',[title,period,['※ 충전기와 상관없는 일반 비용. 자산대장·재고에는 넣지 않았어요. 계정은 ERP에서 고른 값이라 세무사님 확인이 필요해요.'],[],
+      ['■ 계정별·월별 합계 (공급가액)'],eHead,...eRows,eTot,[],
+      ['■ 내역'],['일자','계정','공급처','사업자번호','품명','공급가액','부가세','합계','증빙','지급한 회사','지급 상태','비고'],...eList],
+      [22,...em.map(()=>12),14,12,8]);
 
     // 6 i-SENSOR 출고
     sheet('i-SENSOR 출고',[title,period,['일자','단지명','수량','구분','평균단가','원가','비고'],
@@ -3960,6 +4034,7 @@ function exportAcctXlsx(){
       ['7. i-SENSOR 수량: 아이센서 출고 기록, 없으면 i-SENSOR 설치 표시된 단지는 충전기 대수로 추정.'],
       ['8. 시공비·영업비: 그 단지로 등록한 매입, 없으면 단가 설정값 × 대수 (추정).'],
       ['9. 보조금: 매입 등록에서 품목 "보조금(차감)"으로 넣은 금액. 순취득가액에서 뺌. 상각 기준은 취득가액.'],
+      ['10-1. 일반경비: 품목 "일반경비"로 넣은 사무실·통신·차량·수수료 등 비용. 자산대장·재고·평균단가에 넣지 않고 계정별로만 합계 (일반경비 시트).'],
       ['10. 지급한 회사: 윤우테크 등 다른 회사가 낸 돈은 회사 간 정산 필요 (매입목록·요약에 표시).'],
       ['11. 감가상각: '+C.P.life+'년 · '+C.P.method+' · 월할 · 잔존가액 0. 법인세법은 상각 방법 미신고 시 기계장치 등에 정률법 적용.'],
       [],['같이 보낼 자료: 운영계약서, 매입 세금계산서(스타코프·지텔·시공업체), 한전 불입금 영수증, 이체 내역, 개통 확인(CSMS 화면), 보조금 내역']],[120]);
@@ -3970,7 +4045,7 @@ function exportAcctXlsx(){
 }
 
 function copyGasCode() {
-  const code=`// 알뜰차저 관리 시스템 - Apps Script 백엔드 v9 (회계 자료: 매입·단가설정 추가)
+  const code=`// 알뜰차저 관리 시스템 - Apps Script 백엔드 v9 (회계 자료: 매입·단가설정 추가, 매입 P열 계정과목)
 const SS_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
 
 // 화면에서 쓰는 이름 → 구글 시트 탭 이름
@@ -3987,7 +4062,7 @@ const HEADERS = {
   '일정':   ['날짜','담당자','내용','비고','등록일'],
   '임대료조건': ['단지명','단지코드','임대료율(%)','산정기준','월최소임대료','프로모션매출','정산주기','수신','담당자','전화','팩스','이메일','은행','계좌번호','예금주','계약번호','단지사업자번호','사용','비고','수정일'],
   '정산대장': ['정산서번호','단지명','정산기간','충전금액','지급임대료','공급가액','부가세','발행일','지급예정일','발송일','발송방법','세금계산서수취일','지급일','비고','등록일'],
-  '매입':   ['일자','공급처','사업자번호','품목구분','품명','수량','공급가액','부가세','증빙','연결단지','지급한회사','지급상태','승인번호','비고','등록일'],
+  '매입':   ['일자','공급처','사업자번호','품목구분','품명','수량','공급가액','부가세','증빙','연결단지','지급한회사','지급상태','승인번호','비고','등록일','계정과목'],
   '단가설정': ['항목','값','비고','수정일']
 };
 
