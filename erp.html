@@ -699,7 +699,14 @@ tbody tr.expanded td{background:#f7f7f5}
             <div><div style="font-size:12.5px;font-weight:600;margin:0 0 6px 2px">줄 돈</div><div class="table-wrap" style="overflow-x:auto"><table><thead><tr><th>거래처</th><th style="text-align:right">건수</th><th style="text-align:right">금액</th><th>가장 오래된 날</th><th style="text-align:right">경과</th><th>내용</th></tr></thead><tbody id="ac-ap-table"></tbody></table></div></div>
             <div><div style="font-size:12.5px;font-weight:600;margin:0 0 6px 2px">받을 돈</div><div class="table-wrap" style="overflow-x:auto"><table><thead><tr><th>거래처</th><th style="text-align:right">건수</th><th style="text-align:right">금액</th><th>가장 오래된 날</th><th style="text-align:right">경과</th><th>내용</th></tr></thead><tbody id="ac-ar-table"></tbody></table></div></div>
           </div>
-          <div style="font-size:11.5px;color:var(--muted);margin-top:6px">매입의 지급 상태·매출의 수금 상태로 모아요. 윤우테크 등 다른 회사가 대신 낸 돈도 '줄 돈'에 들어가요. ERP에 안 넣은 예전 잔액은 재무·자금 입력 → 기초 미지급/미수금으로.</div>
+          <div id="ac-arap-net"></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px">충전대금 = 매출실적 카드 결제총액(부가세 포함) − 재무·자금 입력의 '충전대금 수금'. 손익에는 이미 충전 매출로 들어가 있어 매출로 또 잡지 않아요. 매입의 지급 상태·매출의 수금 상태로 모아요. 윤우테크 등 다른 회사가 대신 낸 돈도 '줄 돈'에 들어가요. ERP에 안 넣은 예전 잔액은 재무·자금 입력 → 기초 미지급/미수금으로.</div>
+        </div>
+
+        <div class="dash-section" style="margin-top:20px">
+          <div class="dash-section-head"><span class="dash-section-title"><span class="title-bar"></span>더메타에 청구할 충전대금 (월별) <span style="font-weight:400;color:var(--muted)">(매출실적 기준, 부가세 포함)</span></span></div>
+          <div class="table-wrap" style="overflow-x:auto"><table><thead><tr><th>월</th><th style="text-align:right">단지 수</th><th style="text-align:right">공급가액</th><th style="text-align:right">부가세</th><th style="text-align:right">청구 금액</th><th>세금계산서</th></tr></thead><tbody id="ac-bill-table"></tbody></table></div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.6">카드 결제 가맹점이 더메타 명의라, 알뜰은 매월 충전 결제총액을 더메타에 청구해요. 청구 금액 = 카드 결제총액, 공급가액 = ÷ 1.1. <b>결제 수수료(PG)·CSMS 이용료를 빼지 않는다고 가정</b>했어요. 손익에는 '충전 매출 (더메타 청구분)'으로 한 번만 들어가요. 받은 돈·상계한 돈은 재무·자금 입력 → '충전대금 수금'으로 넣어요. 더메타 앞으로 계산서를 발행하면 매출 등록에서 품목 '충전 매출(세금계산서)', 거래처 더메타로 넣고 비고에 청구월(예: 2026-11)을 적으면 여기 '발행'으로 바뀌고, 손익에는 두 번 들어가지 않아요. 계산서 발행 시기·지연발급 가산세는 세무사님 확인이 필요해요.</div>
         </div>
 
         <div class="dash-section" style="margin-top:20px">
@@ -3667,7 +3674,10 @@ function acCompute(pStart, pEnd){
     const inQty = cat==='충전기'
       ? (DB.inbound||[]).filter(r=>{ const d=acDate(r[0]); return d && d<=pEnd; }).reduce((s,r)=>s+acNum(r[1]),0)
       : (DB.isensor||[]).filter(r=>String(r[0]||'').trim()==='입고' && acDate(r[1]) && acDate(r[1])<=pEnd).reduce((s,r)=>s+acNum(r[2]),0);
-    if(inQty>0 && inQty>=qty) return {unit:amt/inQty, src:'평균', amt, qty:inQty, byInbound:true};
+    // 단지에 바로 연결한 매입 수량은 입고 수량에서 뺌 (그 단지 원가로 따로 들어가니까)
+    const linkedQty=upto.filter(b=>b.cat===cat && resolveSite(b.site)).reduce((s2,b)=>s2+b.qty,0);
+    const poolIn=inQty-linkedQty;
+    if(poolIn>0 && poolIn>=qty) return {unit:amt/poolIn, src:'평균', amt, qty:poolIn, byInbound:true};
     const wq=rows.filter(b=>b.qty); const wAmt=wq.reduce((s,b)=>s+b.amt,0), wQty=wq.reduce((s,b)=>s+b.qty,0);
     if(wQty>0) return {unit:wAmt/wQty, src:'평균', amt:wAmt, qty:wQty};
     return {unit:P[setKey]||0, src:(P[setKey]>0?'추정':'없음'), amt, qty};
@@ -3785,7 +3795,7 @@ function acCompute(pStart, pEnd){
   const inM=m=>PL[m]!==undefined;
   chargeAll.filter(x=>bizOf[x.name]!=='운영대행').forEach(x=>{ if(inM(x.ym)) PL[x.ym].charge+=Math.round(x.pay/1.1); });
   salesIn.forEach(s=>{ const m=s.date.substring(0,7); if(!inM(m)) return;
-    if(s.cat==='충전 매출(세금계산서)') PL[m].chargeInv+=s.amt;
+    if(s.cat==='충전 매출(세금계산서)'){ if(!/더메타/.test(String(s.r[1]||''))) PL[m].chargeInv+=s.amt; } // 더메타 앞 충전대금 계산서는 카드 결제(충전 매출)와 같은 돈이라 손익에 또 넣지 않음
     else if(['충전기 판매','i-SENSOR 판매','시공·설치 매출'].includes(s.cat)) PL[m].sale+=s.amt;
     else if(s.cat==='운영 수수료') PL[m].fee+=s.amt; else PL[m].other+=s.amt; });
   assets.filter(a=>a.cls==='매출원가').forEach(a=>{ const m=(a.installDate||a.openDate||pEnd).substring(0,7); if(inM(m)) PL[m].cogs+=a.net; });
@@ -3893,7 +3903,7 @@ function renderAcct(){
   document.getElementById('ac-s-issue').textContent=C.issues.length+'건';
   { const T=C.PLT, saleVat=C.salesIn.reduce((s,x)=>s+x.vat,0), chargeVat=Math.round(T.charge*0.1);
     const el=document.getElementById('ac-s-rev'); if(el){ el.textContent=acWon(T.rev);
-      document.getElementById('ac-s-rev-sub').textContent=`원 · 충전 매출(카드) ${acWon(T.charge+T.chargeInv)} · 판매 매출 ${acWon(T.sale)}${T.fee?` · 운영 수수료 ${acWon(T.fee)}`:''}${T.other?` · 기타 ${acWon(T.other)}`:''} · 부가세 ${acWon(saleVat+chargeVat)}`; } }
+      document.getElementById('ac-s-rev-sub').textContent=`원 · 충전 매출(더메타 청구분) ${acWon(T.charge+T.chargeInv)} · 판매 매출 ${acWon(T.sale)}${T.fee?` · 운영 수수료 ${acWon(T.fee)}`:''}${T.other?` · 기타 ${acWon(T.other)}`:''} · 부가세 ${acWon(saleVat+chargeVat)}`; } }
 
   // 자산대장
   const cf=v('ac-class-filter');
@@ -3938,7 +3948,7 @@ function renderAcct(){
     const ms=C.months;
     plh.innerHTML='<tr><th>항목</th>'+ms.map(m=>`<th style="text-align:right">${+m.substring(5,7)}월</th>`).join('')+'<th style="text-align:right">합계</th></tr>';
     const line=(lab,k,opt={})=>`<tr style="${opt.bold?'background:var(--bg)':''}"><td style="${opt.bold?'font-weight:600':'padding-left:'+(opt.indent?'26px':'16px')}">${lab}</td>${ms.map(m=>{ const x=C.PL[m][k]; return `<td style="text-align:right;${opt.bold?'font-weight:600;':''}${opt.sign&&x<0?'color:var(--red)':''}">${x?acWon(x):''}</td>`; }).join('')}<td style="text-align:right;font-weight:600;${opt.sign&&C.PLT[k]<0?'color:var(--red)':''}">${acWon(C.PLT[k])}</td></tr>`;
-    plb.innerHTML=[line('매출 합계','rev',{bold:1}),line('충전 매출 (카드, 공급가액)','charge',{indent:1}),line('충전 매출 (세금계산서)','chargeInv',{indent:1}),line('판매 매출 (충전기·i-SENSOR·시공)','sale',{indent:1}),line('운영 수수료','fee',{indent:1}),line('기타 매출','other',{indent:1}),
+    plb.innerHTML=[line('매출 합계','rev',{bold:1}),line('충전 매출 (더메타 청구분, 공급가액)','charge',{indent:1}),line('충전 매출 (세금계산서)','chargeInv',{indent:1}),line('판매 매출 (충전기·i-SENSOR·시공)','sale',{indent:1}),line('운영 수수료','fee',{indent:1}),line('기타 매출','other',{indent:1}),
       line('비용 합계','cost',{bold:1}),line('매출원가 (판매형 단지)','cogs',{indent:1}),line('i-SENSOR 판매 원가','isCogs',{indent:1}),line('아파트 임대료 (공급가액)','rent',{indent:1}),line('감가상각비','dep',{indent:1}),line('일반경비 (매입 세금계산서)','exp',{indent:1}),
       line('급여·4대보험·퇴직급여','labor',{indent:1}),line('이자비용','interest',{indent:1}),line('기타 고정비 (매월 반복)','fixed',{indent:1}),
       line('손익 (참고용)','profit',{bold:1,sign:1})].join('');
@@ -4382,7 +4392,7 @@ function exportAcctXlsx(){
       [11,20,14,16,26,6,13,11,13,10,22,10,26,24]);
 
     // 손익 미리보기
-    const lines=[['매출 합계','rev'],['  충전 매출 (카드, 공급가액)','charge'],['  충전 매출 (세금계산서)','chargeInv'],['  판매 매출 (충전기·i-SENSOR·시공)','sale'],['  운영 수수료','fee'],['  기타 매출','other'],
+    const lines=[['매출 합계','rev'],['  충전 매출 (더메타 청구분, 공급가액)','charge'],['  충전 매출 (세금계산서)','chargeInv'],['  판매 매출 (충전기·i-SENSOR·시공)','sale'],['  운영 수수료','fee'],['  기타 매출','other'],
       ['비용 합계','cost'],['  매출원가 (판매형 단지)','cogs'],['  i-SENSOR 판매 원가','isCogs'],['  아파트 임대료 (공급가액)','rent'],['  감가상각비','dep'],['  일반경비 (매입 세금계산서)','exp'],['  급여·4대보험·퇴직급여','labor'],['  이자비용','interest'],['  기타 고정비 (매월 반복)','fixed'],['손익 (참고용)','profit']];
     sheet('손익 미리보기',[title,period,['※ 참고용이에요. 세무사님 결산과 다를 수 있어요. 금액은 공급가액(부가세 별도).'],[],
       ['항목',...C.months.map(m=>m.replace('-','.')),'합계'],...lines.map(([lab,k])=>[lab,...C.months.map(m=>R(C.PL[m][k])),R(C.PLT[k])]),[],
@@ -4576,7 +4586,9 @@ function submitFixed(){
 // 구분: 재무기준 / 자본·부채 변동 / 통장잔액 / 자금계획 / 기초 미지급 / 기초 미수금
 // 모든 결과는 참고용 (세무사 결산과 다를 수 있음)
 // ═════════════════════════════════════════════════════════════════
-const AC_FIN_TYPES = ['재무기준','자본·부채 변동','통장잔액','자금계획','기초 미지급','기초 미수금'];
+const AC_FIN_TYPES = ['재무기준','자본·부채 변동','통장잔액','자금계획','기초 미지급','기초 미수금','충전대금 수금'];
+// 충전대금: 카드 결제 충전요금을 매월 더메타에 청구해서 받음 → 받을 돈에 표시 (손익에는 이미 충전 매출로 들어가 있어 매출로 또 잡지 않음)
+const AC_CHARGE_PAYER = '주식회사 더메타에너지';
 const AC_FIN_ITEMS = {
   '재무기준': ['기준 자본총계','기준 부채총계','자본금','기준 이월결손금'],
   '자본·부채 변동': ['증자','출자전환','차입','상환'],
@@ -4637,14 +4649,24 @@ function acARAP(pEnd){
     else if(['미지급','미확인'].includes(st)) addTo(pay,String(r[1]||'').trim(),d,total,st,st==='미확인');
     else if(payer && payer!==AC_COMPANY) addTo(pay,payer,d,total,'대신 낸 돈 (회사 간 정산)'); });
   (DB.revenues||[]).forEach(r=>{ const d=acDate(r[0]); if(!d||d>pEnd) return; const st=String(r[10]||''); const total=acNum(r[6])+acNum(r[7]);
+    if(String(r[3]||'').trim()==='충전 매출(세금계산서)' && /더메타/.test(String(r[1]||''))) return; // 충전대금은 아래에서 매출실적으로 한 번만 셈
     if(st==='일부수금'){ const pd=partPaid(r[12],'수금'); if(pd!==null) addTo(rec,String(r[1]||'').trim(),d,Math.max(total-pd,0),'일부수금(남은 돈)'); else addTo(rec,String(r[1]||'').trim(),d,total,'일부수금(전액 표시 · 비고에 "수금액 금액"을 적으면 남은 돈만 셈)'); }
     else if(['미수금','미확인'].includes(st)) addTo(rec,String(r[1]||'').trim(),d,total,st,st==='미확인'); });
   acFinRows().forEach(x=>{ const d=x.date||(x.ym?x.ym+'-01':''); if(d && d>pEnd) return;
     if(x.type==='기초 미지급') addTo(pay,x.item,d,x.amt,'기초 잔액'); if(x.type==='기초 미수금') addTo(rec,x.item,d,x.amt,'기초 잔액'); });
+  // 충전대금 (카드 결제총액, 부가세 포함, 운영대행 단지 제외) − 받은 충전대금
+  { const bizOf={}; acSites().forEach(st=>{ if(!(st.name in bizOf)) bizOf[st.name]=String(st.r[13]||'').trim(); });
+    const peM=pEnd.substring(0,7); let tot=0, first='';
+    (DB.sales||[]).forEach(r=>{ const ym=toYM(r[1]); const nm=String(r[0]||'').trim(); if(!ym||ym>peM||bizOf[nm]==='운영대행') return; const v=acNum(r[2]); if(!v) return; tot+=v; if(!first||ym<first) first=ym; });
+    const got=acFinRows().filter(x=>x.type==='충전대금 수금' && (x.date||x.ym) && (x.date||x.ym+'-01')<=pEnd).reduce((s2,x)=>s2+x.amt,0);
+    const left=Math.round(tot-got);
+    if(left>0){ addTo(rec,AC_CHARGE_PAYER,first+'-01',left,'충전대금 (더메타 가맹점 카드 결제, 계산서 미발행)'); rec[AC_CHARGE_PAYER].cnt=1; rec[AC_CHARGE_PAYER].chargeTotal=Math.round(tot); rec[AC_CHARGE_PAYER].chargeGot=Math.round(got); } }
   const fin=o=>Object.values(o).map(e=>({...e,kinds:[...e.kinds].join(', '),age:age(e.oldest)})).sort((a,b)=>b.amt-a.amt);
   const P=fin(pay), R=fin(rec);
+  // 같은 거래처에 줄 돈·받을 돈이 다 있으면 상계 후 순액
+  const nets=P.filter(e=>R.some(x=>x.name===e.name)).map(e=>{ const r2=R.find(x=>x.name===e.name); return {name:e.name, pay:e.amt-e.unsure, rec:r2.amt-r2.unsure, net:(e.amt-e.unsure)-(r2.amt-r2.unsure)}; });
   const sm=(L,k)=>L.reduce((s,e)=>s+e[k],0);
-  return {pay:P, rec:R, payTotal:sm(P,'amt'), recTotal:sm(R,'amt'), payUnsure:sm(P,'unsure'), recUnsure:sm(R,'unsure'), paySure:sm(P,'amt')-sm(P,'unsure'), recSure:sm(R,'amt')-sm(R,'unsure')};
+  return {nets, pay:P, rec:R, payTotal:sm(P,'amt'), recTotal:sm(R,'amt'), payUnsure:sm(P,'unsure'), recUnsure:sm(R,'unsure'), paySure:sm(P,'amt')-sm(P,'unsure'), recSure:sm(R,'amt')-sm(R,'unsure')};
 }
 
 // 통장 잔액·자금 계획 (다음 12개월, 공급가액 기준 단순 계산)
@@ -4717,6 +4739,19 @@ function renderFinance(pEnd){
   const tr=(e)=>`<tr><td>${H(e.name)} ${e.tag?`<span class="badge ${e.tag==='특수관계사'?'badge-purple':'badge-amber'}">${H(e.tag)}</span>`:''}</td><td style="text-align:right">${e.cnt}</td><td style="text-align:right"><strong>${acWon(e.amt)}</strong></td><td>${e.oldest||'-'}</td><td style="text-align:right">${e.age!==''?e.age+'일':'-'}</td><td style="font-size:11.5px;color:var(--muted)">${H(e.kinds)}</td></tr>`;
   document.getElementById('ac-ap-table').innerHTML = A.pay.length ? A.pay.map(tr).join('')+`<tr style="background:var(--bg)"><td><strong>합계</strong></td><td></td><td style="text-align:right"><strong>${acWon(A.payTotal)}</strong></td><td colspan="3"></td></tr>` : '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--muted)">줄 돈이 없어요 (매입의 지급 상태 기준)</td></tr>';
   document.getElementById('ac-ar-table').innerHTML = A.rec.length ? A.rec.map(tr).join('')+`<tr style="background:var(--bg)"><td><strong>합계</strong></td><td></td><td style="text-align:right"><strong>${acWon(A.recTotal)}</strong></td><td colspan="3"></td></tr>` : '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--muted)">받을 돈이 없어요 (매출의 수금 상태 기준)</td></tr>';
+  { const tb=document.getElementById('ac-bill-table'); if(tb){
+      const bizOf={}; acSites().forEach(st=>{ if(!(st.name in bizOf)) bizOf[st.name]=String(st.r[13]||'').trim(); });
+      const by={}; (DB.sales||[]).forEach(r=>{ const ym=toYM(r[1]); const nm=String(r[0]||'').trim(); if(!ym||ym>pEnd.substring(0,7)||bizOf[nm]==='운영대행') return; const v=acNum(r[2]); if(!v) return; by[ym]=by[ym]||{tot:0,sites:new Set()}; by[ym].tot+=v; by[ym].sites.add(nm); });
+      const got={}; acFinRows().filter(x=>x.type==='충전대금 수금').forEach(x=>{ const ym=(x.date||x.ym||'').substring(0,7); got[ym]=(got[ym]||0)+x.amt; });
+      const ms=Object.keys(by).sort(); const nowM=acToday().substring(0,7);
+      const inv={}; (DB.revenues||[]).forEach(r=>{ if(String(r[3]||'').trim()!=='충전 매출(세금계산서)' || !/더메타/.test(String(r[1]||''))) return; const d=acDate(r[0]); if(!d) return; const ym=(String(r[12]||'').match(/(20\d\d)[-.](\d\d)/)||[]); const k=ym.length?ym[1]+'-'+ym[2]:d.substring(0,7); inv[k]=(inv[k]||0)+acNum(r[6])+acNum(r[7]); });
+      let T0=0,T1=0,T2=0;
+      tb.innerHTML = ms.length ? ms.map(m=>{ const tot=Math.round(by[m].tot), sup=Math.round(tot/1.1), vat=tot-sup; T0+=tot; T1+=sup; T2+=vat;
+        return `<tr><td>${m.replace('-','.')}${m===nowM?' <span class="badge badge-amber">진행 중</span>':''}</td><td style="text-align:right">${by[m].sites.size}</td><td style="text-align:right">${acWon(sup)}</td><td style="text-align:right">${acWon(vat)}</td><td style="text-align:right"><strong>${acWon(tot)}</strong></td><td>${inv[m]?`<span class="badge badge-green">발행 ${acWon(inv[m])}원</span>`:'<span class="badge badge-red">미발행</span>'}</td></tr>`; }).join('')
+        + `<tr style="background:var(--bg)"><td><strong>합계</strong></td><td></td><td style="text-align:right"><strong>${acWon(T1)}</strong></td><td style="text-align:right"><strong>${acWon(T2)}</strong></td><td style="text-align:right"><strong>${acWon(T0)}</strong></td><td style="font-size:12px;color:var(--muted)">받은 충전대금 ${acWon(Object.values(got).reduce((a2,b2)=>a2+b2,0))}원</td></tr>`
+        : '<tr><td colspan="6" style="text-align:center;padding:12px;color:var(--muted)">매출실적(충전) 자료가 없어요</td></tr>';
+    } }
+  { const nb=document.getElementById('ac-arap-net'); if(nb) nb.innerHTML = A.nets.length ? A.nets.map(n=>`<div style="margin-top:6px;padding:8px 12px;border-radius:var(--radius);background:var(--bg);font-size:12.5px">↔ <b>${H(n.name)}</b> 상계하면: 줄 돈 ${acWon(n.pay)}원 − 받을 돈 ${acWon(n.rec)}원 = <b>${n.net>=0?'알뜰이 줄 돈':'알뜰이 받을 돈'} ${acWon(Math.abs(n.net))}원</b> <span style="color:var(--muted)">(상태 '미확인' 제외)</span></div>`).join('') : ''; }
   // 자금 계획
   const incArap=document.getElementById('ac-cash-arap')?document.getElementById('ac-cash-arap').checked:true;
   const CP=acCashPlan(incArap);
@@ -4769,6 +4804,7 @@ function fnTypeChanged(cur){
     '재무기준':'세무사님 가결산·결산 재무제표의 숫자를 기준일과 함께 넣어요. 예: 기준일 2026-09-30, 기준 자본총계 −75,652,861 (마이너스는 앞에 − 붙이기). 기준일 다음 달부터는 ERP 손익 미리보기가 더해져요.',
     '자본·부채 변동':'기준일 이후 생긴 증자·출자전환·새 대출·상환. 금액은 납입 총액(증자)이나 원금. 자본금 증가 칸에는 액면 금액(주식 수 × 액면가)을 넣어요.',
     '통장잔액':'월말 통장 잔액. 계좌가 여러 개면 계좌마다 따로 넣으면 합쳐서 계산해요.',
+    '충전대금 수금':'더메타 등에서 충전대금(카드 결제 충전요금)을 받았을 때. 받은 날짜·금액(부가세 포함)을 넣으면 받을 돈에서 빠져요. 상계로 정리했을 때도 상계한 금액으로 넣어요.',
     '자금계획':'앞으로 들어올 정책자금·대출, 나갈 설치비·원리금 상환 등을 들어오는/나가는 달에 넣어요.',
     '기초 미지급':'ERP에 매입으로 안 넣은 예전 미지급 잔액 (예: 지텔 장부 미지급). 부가세 포함 금액.',
     '기초 미수금':'ERP에 매출로 안 넣은 예전 미수금 잔액. 부가세 포함 금액.'
