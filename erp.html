@@ -3549,7 +3549,7 @@ let gasHasSale = true;   // 구버전 GAS(v9 이하)는 revenues 키가 없음 �
 let piMode = 'buy';      // 불러오기: buy(매입) | sale(매출)
 function acGuessSaleCat(cust, item){
   const t=(String(cust||'')+' '+String(item||'')).toLowerCase();
-  if(/센서|sensor/.test(t)) return 'i-SENSOR 판매';
+  if(/센서|sensor|화재감지|감지기/.test(t)) return 'i-SENSOR 판매';
   if(/충전요금|충전료|충전 ?매출|충전 ?이용/.test(t)) return '충전 매출(세금계산서)';
   if(/운영|대행|수수료|유지보수|관리비/.test(t)) return '운영 수수료';
   if(/충전기|완속|급속|kw/.test(t)) return '충전기 판매';
@@ -3654,10 +3654,19 @@ function acCompute(pStart, pEnd){
   const resolveSite=s=> keyset.has(s)?s:(nameToKey[s]||'');
 
   // 재고 매입 평균단가 (연결 단지 없는 충전기·i-SENSOR 매입)
+  // 평균단가: 수량이 다 있으면 매입 금액 ÷ 매입 수량. 수량 없는 매입(분할 지급 등)이 있으면
+  //   입고 기록 수량이 매입 수량 이상일 때 매입 금액 합계 ÷ 입고 수량, 아니면 수량 있는 매입만으로 계산
   function pool(cat, setKey){
     const rows=upto.filter(b=>b.cat===cat && !resolveSite(b.site));
     const amt=rows.reduce((s,b)=>s+b.amt,0), qty=rows.reduce((s,b)=>s+b.qty,0);
-    if(qty>0) return {unit:amt/qty, src:'평균', amt, qty};
+    const noQty=rows.filter(b=>!b.qty && b.amt);
+    if(qty>0 && !noQty.length) return {unit:amt/qty, src:'평균', amt, qty};
+    const inQty = cat==='충전기'
+      ? (DB.inbound||[]).filter(r=>{ const d=acDate(r[0]); return d && d<=pEnd; }).reduce((s,r)=>s+acNum(r[1]),0)
+      : (DB.isensor||[]).filter(r=>String(r[0]||'').trim()==='입고' && acDate(r[1]) && acDate(r[1])<=pEnd).reduce((s,r)=>s+acNum(r[2]),0);
+    if(inQty>0 && inQty>=qty) return {unit:amt/inQty, src:'평균', amt, qty:inQty, byInbound:true};
+    const wq=rows.filter(b=>b.qty); const wAmt=wq.reduce((s,b)=>s+b.amt,0), wQty=wq.reduce((s,b)=>s+b.qty,0);
+    if(wQty>0) return {unit:wAmt/wQty, src:'평균', amt:wAmt, qty:wQty};
     return {unit:P[setKey]||0, src:(P[setKey]>0?'추정':'없음'), amt, qty};
   }
   const UC=pool('충전기','charger'), US=pool('i-SENSOR','isensor');
@@ -3670,7 +3679,11 @@ function acCompute(pStart, pEnd){
 
   const assets=sites.map(s=>{
     const r=s.r, {cls,installed}=acClassify(r,pEnd);
-    const qty=acNum(r[3]);
+    // 시리얼에 '아이센서'만 적힌 단지(E- 시리얼 없음)는 충전기 없이 i-SENSOR만 설치한 곳으로 봄
+    const serialTxt=String(r[8]||'');
+    const sensorOnly=/아이센서|i-?sensor/i.test(serialTxt) && !/E-/i.test(serialTxt);
+    const qty=sensorOnly?0:acNum(r[3]);
+    const sensorOnlyQty=sensorOnly?acNum(r[3]):0;
     const direct={}; AC_CATS.forEach(c=>direct[c]=0);
     upto.filter(b=>b.cat!=='일반경비' && resolveSite(b.site)===s.key).forEach(b=>{ if(direct[b.cat]!==undefined) direct[b.cat]+=b.amt; else direct['기타 부대비용']+=b.amt; });
     const basis=[];
@@ -3681,6 +3694,7 @@ function acCompute(pStart, pEnd){
     let isQty=0, isQtyEst=false;
     const isFlag=String(r[10]||'');
     if(isOutBySite[s.name] && !isUsedName.has(s.name)){ isQty=isOutBySite[s.name]; isUsedName.add(s.name); }
+    else if(installed && sensorOnlyQty>0){ isQty=sensorOnlyQty; isQtyEst=true; }
     else if(installed && isFlag && !/미설치|미정/.test(isFlag)){ isQty=qty; isQtyEst=true; }
     let isv=direct['i-SENSOR'];
     if(isv) basis.push('실제'); else if(isQty>0){ isv=isQty*US.unit; basis.push(isQtyEst?'추정':(US.src==='평균'?'평균':'추정')); }
@@ -3695,19 +3709,24 @@ function acCompute(pStart, pEnd){
     const startFromInstall = cls==='유형자산' && !toDateInput(r[15]);
     const dep = cls==='유형자산' ? acDepr(total, start, pStart, pEnd, P.life, P.method) : {cur:0,acc:0,book:0};
     const b = basis.includes('추정')?'추정':basis.includes('평균')?'평균':basis.includes('실제')?'실제':'';
-    return {key:s.key, name:s.name, idx:s.i, r, biz:String(r[13]||'').trim()||'미정', cls, installed, status:String(r[6]||''), qty, isQty, isQtyEst,
+    return {key:s.key, name:s.name, idx:s.i, r, sensorOnly, sensorOnlyQty, biz:String(r[13]||'').trim()||'미정', cls, installed, status:String(r[6]||''), qty, isQty, isQtyEst,
       region:r[1]||'', serial:r[8]||'', installDate:toDateInput(r[2]), openDate:toDateInput(r[15]), expire:toDateInput(r[9]), builder:r[12]||'',
       dev, isv, inst, sal, kepco, etc, sub, total, net, start, startFromInstall, instEst, dep, basis:b, memo:r[14]||''};
   });
 
   // 재고
   const inTotal=(DB.inbound||[]).filter(r=>{ const d=acDate(r[0]); return d && d<=pEnd; }).reduce((s,r)=>s+acNum(r[1]),0);
-  const used=assets.filter(a=>a.installed && a.cls!=='확인 필요').reduce((s,a)=>s+a.qty,0);
+  const usedBySite=assets.filter(a=>a.installed && a.cls!=='확인 필요').reduce((s,a)=>s+a.qty,0);
+  // 충전기 현황 화면과 같게: 입고 − 충전기 현황에 등록된 충전기(설치일이 기간 끝 이후인 것만 뺌)
+  const regRows=(DB.chargers||[]).filter(r=>{ const d=acDate(r[3]); return !d || d<=pEnd; });
+  const regCount=regRows.length;
+  const used=(DB.chargers||[]).length ? regCount : usedBySite;
   const chLeft=inTotal-used;
   const isIn=isRows.filter(x=>x.type==='입고' && x.date && x.date<=pEnd).reduce((s,x)=>s+x.qty,0);
   const isOutRec=isRows.filter(x=>x.type==='출고' && x.date && x.date<=pEnd).reduce((s,x)=>s+x.qty,0);
-  const isEstUsed=assets.filter(a=>a.isQtyEst).reduce((s,a)=>s+a.isQty,0); // 출고 기록 없이 추정한 설치분도 재고에서 뺌
-  const isOut=isOutRec+isEstUsed;
+  // 출고 기록 없이 추정한 설치분은 아이센서재고 시트 밖의 이전 입고분으로 보고 재고에서 빼지 않음 (충전기 현황 화면과 같게)
+  const isEstUsed=assets.filter(a=>a.isQtyEst).reduce((s,a)=>s+a.isQty,0);
+  const isOut=isOutRec;
   const isLeft=isIn-isOut;
   const stock=[
     {item:'충전기', inQty:inTotal, outQty:used, left:chLeft, unit:UC.unit, amt:Math.max(chLeft,0)*UC.unit, src:UC.src},
@@ -3728,20 +3747,21 @@ function acCompute(pStart, pEnd){
   if(UC.src==='없음' && assets.some(a=>a.installed && a.qty>0 && !a.dev)) add('단가','충전기 매입도 기본 단가도 없어 기기값이 0원이에요. 충전기 매입을 넣거나 단가 설정을 해 주세요.');
   if(US.src==='없음' && (isLeft>0 || assets.some(a=>a.isQty>0 && !a.isv))) add('단가','i-SENSOR 매입도 기본 단가도 없어 금액이 0원이에요. 지텔 매입을 넣거나 단가 설정을 해 주세요.');
   const estSites=assets.filter(a=>a.basis==='추정'); if(estSites.length) add('추정 금액',`${estSites.length}개 단지 금액에 추정값이 들어 있어요: ${estSites.map(a=>a.key).join(', ')}`);
-  assets.filter(a=>a.isQtyEst).forEach(a=>add('i-SENSOR 수량',`${a.key}: i-SENSOR 출고 기록이 없어 충전기 대수(${a.qty})만큼 설치한 것으로 봤어요. 충전기 현황 → 아이센서 출고로 실제 수량을 넣어 주세요.`));
+  assets.filter(a=>a.isQtyEst && !a.sensorOnly).forEach(a=>add('i-SENSOR 수량',`${a.key}: i-SENSOR 출고 기록이 없어 충전기 대수(${a.qty})만큼 설치한 것으로 봤어요. 충전기 현황 → 아이센서 출고로 실제 수량을 넣어 주세요.`));
   assets.filter(a=>a.installed && /윤우/.test(a.builder) && a.inst===0).forEach(a=>add('시공비',`${a.key}: 윤우테크 시공 단지인데 시공비 매입이 없어요 (세금계산서 미발행 가능).`));
   assets.filter(a=>a.instEst && /윤우/.test(a.builder)).forEach(a=>add('시공비',`${a.key}: 시공비를 단가로 추정했어요. 윤우테크 세금계산서를 받으면 매입으로 넣어 주세요.`));
   buys.filter(b=>b.site && !resolveSite(b.site)).forEach(b=>add('연결 단지',`${b.date} ${b.r[1]||''} ${acWon(b.amt)}원: 연결 단지 '${b.site}'를 단지 목록에서 못 찾았어요.`));
   inPeriod.filter(b=>['시공비','영업비','한전불입금'].includes(b.cat) && !resolveSite(b.site)).forEach(b=>add('연결 단지',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt)}원: 어느 단지 비용인지 비어 있어요.`));
   inPeriod.filter(b=>b.cat==='기타 부대비용' && !resolveSite(b.site)).forEach(b=>add('품목',`${b.date} ${b.r[1]||''} 기타 부대비용 ${acWon(b.amt)}원: 단지가 비어 있어 어디에도 안 들어갔어요. 충전기 설치 비용이면 단지를, 사무실 등 일반 비용이면 품목을 일반경비로 바꿔 주세요.`));
   inPeriod.filter(b=>b.cat==='일반경비' && !b.acct).forEach(b=>add('계정',`${b.date} ${b.r[1]||''} 일반경비 ${acWon(b.amt)}원: 계정이 비어 있어요.`));
-  inPeriod.filter(b=>['충전기','i-SENSOR'].includes(b.cat) && !(b.qty>0) && !resolveSite(b.site)).forEach(b=>add('수량',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt)}원: 수량이 없어 평균단가에서 빠졌어요.`));
+  { const nq=inPeriod.filter(b=>['충전기','i-SENSOR'].includes(b.cat) && !b.qty && b.amt>0 && !resolveSite(b.site));
+    nq.forEach(b=>add('수량',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt)}원: 수량이 없어요. ${(b.cat==='충전기'?UC:US).byInbound?'입고 수량으로 평균단가를 냈어요.':'평균단가에서 빠졌어요.'}`)); }
   inPeriod.filter(b=>String(b.r[8]||'')==='미수취').forEach(b=>add('증빙 미수취',`${b.date} ${b.r[1]||''} ${b.cat} ${acWon(b.amt+b.vat)}원: 세금계산서를 아직 못 받았어요.`));
   inPeriod.filter(b=>['미지급','일부지급','미확인'].includes(String(b.r[11]||''))).forEach(b=>add('지급',`${b.date} ${b.r[1]||''} ${acWon(b.amt+b.vat)}원: 지급 상태 '${b.r[11]}'.`));
   inPeriod.filter(b=>{ const p=String(b.r[10]||'').trim(); return p && p!==AC_COMPANY; }).forEach(b=>add('대신 지급',`${b.date} ${b.r[1]||''} ${acWon(b.amt+b.vat)}원: ${b.r[10]}에서 낸 돈이에요. 회사 간 정산이 필요해요.`));
   if(chLeft<0) add('충전기 재고',`설치 대수(${used})가 입고(${inTotal})보다 많아요. 입고 기록이 빠졌는지 확인해 주세요.`);
-  const regCount=(DB.chargers||[]).length;
-  if(regCount && regCount!==used) add('충전기 재고',`단지 설치대수 합계는 ${used}대, 충전기 현황 등록은 ${regCount}대로 달라요.`);
+  if(regCount && regCount!==usedBySite) add('충전기 재고',`단지 설치대수 합계(i-SENSOR만 설치한 단지 제외)는 ${usedBySite}대, 충전기 현황 등록은 ${regCount}대로 달라요. 재고는 충전기 현황 등록 기준으로 계산했어요.`);
+  assets.filter(a=>a.sensorOnly && a.installed).forEach(a=>add('i-SENSOR 수량',`${a.key}: 시리얼에 '아이센서'만 있어 충전기 없이 i-SENSOR ${a.sensorOnlyQty}개만 설치한 곳으로 봤어요. 충전기도 있다면 충전기 현황에 시리얼을 등록해 주세요.`));
   if(isLeft<0) add('i-SENSOR 재고',`출고(${isOut})가 입고(${isIn})보다 많아요. 입고 기록을 확인해 주세요.`);
   if(!P._set.life) add('상각','내용연수 5년·정액법은 기본값이에요. 세무사님께 확인 후 단가·상각 설정에서 바꿔 주세요.');
 
@@ -3766,7 +3786,12 @@ function acCompute(pStart, pEnd){
     else if(['충전기 판매','i-SENSOR 판매','시공·설치 매출'].includes(s.cat)) PL[m].sale+=s.amt;
     else if(s.cat==='운영 수수료') PL[m].fee+=s.amt; else PL[m].other+=s.amt; });
   assets.filter(a=>a.cls==='매출원가').forEach(a=>{ const m=(a.installDate||a.openDate||pEnd).substring(0,7); if(inM(m)) PL[m].cogs+=a.net; });
-  isOutList.filter(x=>x.kind.startsWith('판매')).forEach(x=>{ const m=x.date.substring(0,7); if(inM(m)) PL[m].isCogs+=x.cost; });
+  // i-SENSOR 판매 원가 = i-SENSOR 판매 매출 수량 × 평균단가 (판매월)
+  salesIn.filter(s=>s.cat==='i-SENSOR 판매').forEach(s=>{ const m=s.date.substring(0,7); if(inM(m)) PL[m].isCogs+=s.qty*US.unit; });
+  const isSaleNoQty=salesIn.filter(s=>s.cat==='i-SENSOR 판매' && !s.qty);
+  if(isSaleNoQty.length) add('i-SENSOR 매출',`i-SENSOR 판매 ${isSaleNoQty.length}건에 수량이 없어 원가를 못 냈어요.`);
+  const fireOther=salesIn.filter(s=>s.cat==='기타 매출' && /화재|감지기|센서/i.test(String(s.r[4]||'')));
+  if(fireOther.length) add('매출 품목',`품명에 화재감지기가 들어간 '기타 매출' ${fireOther.length}건은 i-SENSOR 판매로 바꾸면 원가가 같이 계산돼요.`);
   const rentConds=(DB.rentConds||[]).filter(r=>String(r[17]||'Y')!=='N' && String(r[0]||'').trim());
   rentConds.forEach(c=>{ months.forEach(m=>{ try{ const x=calcRent(c,m,m); const mm=x.months[0]; if(mm && mm.hasData && mm.rent>0){ PL[m].rent += mm.rent-Math.floor(mm.rent/11); } }catch(e){} }); });
   assets.filter(a=>a.cls==='유형자산').forEach(a=>{ months.forEach(m=>{ PL[m].dep+=acDepr(a.total,a.start,m+'-01',lastDayOf(m),P.life,P.method).cur; }); });
@@ -3806,7 +3831,7 @@ function acCompute(pStart, pEnd){
   if(chargeAgency.length) add('충전 매출',`운영대행 단지의 충전 매출 ${chargeAgency.length}건은 고객 매출이라 손익에서 뺐어요.`);
   if(salesIn.some(s=>s.cat==='충전 매출(세금계산서)')) add('충전 매출','충전 매출 세금계산서가 있어요. 같은 금액이 카드 결제(매출실적)와 겹치지 않는지 확인해 주세요.');
 
-  return {fixed, sales, salesIn, PL, PLT, rentConds, chargeAgency, expRows, months, expByAcct, expAccts, P, sites, assets, stock, UC, US, isOutList, isEstUsed, inPeriod, buys, issues, regCount, pStart, pEnd};
+  return {fixed, sales, salesIn, PL, PLT, rentConds, chargeAgency, expRows, months, expByAcct, expAccts, P, sites, assets, stock, UC, US, isOutList, isEstUsed, inPeriod, buys, issues, regCount, usedBySite, pStart, pEnd};
 }
 
 // ── 기간 ──
@@ -3887,7 +3912,7 @@ function renderAcct(){
     <td style="text-align:right">${x.inQty}</td><td style="text-align:right">${x.outQty}</td>
     <td style="text-align:right;${x.left<0?'color:var(--red)':''}"><strong>${x.left}</strong></td>
     <td style="text-align:right">${acWon(x.unit)}</td><td style="text-align:right"><strong>${acWon(x.amt)}</strong></td><td>${srcTxt[x.src]||''}</td></tr>`).join('');
-  document.getElementById('ac-stock-note').textContent=`충전기: 입고 시트 − 설치된 단지의 설치대수 합계 (충전기 현황 등록 ${C.regCount}대) · i-SENSOR: 아이센서 입고 − 출고${C.isEstUsed?` (출고 기록 없는 단지 추정 ${C.isEstUsed}개 포함)`:''}`;
+  document.getElementById('ac-stock-note').textContent=`충전기 현황 화면과 같은 기준이에요. 충전기: 입고 − 충전기 현황 등록 ${C.regCount}대 · i-SENSOR: 아이센서 입고 − 출고${C.isEstUsed?` (출고 기록 없는 단지의 ${C.isEstUsed}개는 이전 입고분으로 보고 빼지 않았어요)`:''}`;
 
   // 일반경비 (계정별 × 월별)
   const eh=document.getElementById('ac-exp-head'), et=document.getElementById('ac-exp-table');
@@ -3954,8 +3979,12 @@ function renderAcct(){
 
   // 확인 필요
   document.getElementById('ac-issue-count').textContent=`(${C.issues.length}건)`;
+  // 같은 구분이 4건 이상이면 한 줄로 묶고 눌러서 펼치기
+  const groups=[]; C.issues.forEach(x=>{ let g=groups.find(g=>g.k===x.k); if(!g){ g={k:x.k,items:[]}; groups.push(g); } g.items.push(x.t); });
   document.getElementById('ac-issue-table').innerHTML=C.issues.length
-    ? C.issues.map(x=>`<tr><td><span class="badge badge-amber">${H(x.k)}</span></td><td style="font-size:12.5px">${H(x.t)}</td></tr>`).join('')
+    ? groups.map(g=> g.items.length>3
+        ? `<tr><td><span class="badge badge-amber">${H(g.k)}</span></td><td style="font-size:12.5px"><details><summary style="cursor:pointer"><b>${g.items.length}건</b> — ${H(g.items[0])} 외</summary><div style="margin-top:6px;line-height:1.7">${g.items.map(t=>'· '+H(t)).join('<br>')}</div></details></td></tr>`
+        : g.items.map(t=>`<tr><td><span class="badge badge-amber">${H(g.k)}</span></td><td style="font-size:12.5px">${H(t)}</td></tr>`).join('')).join('')
     : '<tr><td colspan="2" style="text-align:center;padding:14px;color:var(--teal)">✔ 확인할 것이 없어요</td></tr>';
 
   // 매입 목록
@@ -4328,7 +4357,7 @@ function exportAcctXlsx(){
 
     // 4 재고
     sheet('재고',[title,period,['품목','입고 수량','설치·출고 수량','남은 수량','평균단가','재고 금액','단가 근거','계산 방법'],
-      ...C.stock.map(x=>[x.item,x.inQty,x.outQty,x.left,R(x.unit),R(x.amt),({평균:'재고 매입 평균',추정:'단가 설정값',없음:'단가 없음'})[x.src], x.item==='충전기'?`입고 시트 − 설치된 단지 설치대수 (충전기 현황 등록 ${C.regCount}대)`:'아이센서 입고 − 출고'+(C.isEstUsed?` (출고 기록 없는 단지 추정 ${C.isEstUsed}개 포함)`:'')]),
+      ...C.stock.map(x=>[x.item,x.inQty,x.outQty,x.left,R(x.unit),R(x.amt),({평균:'재고 매입 평균',추정:'단가 설정값',없음:'단가 없음'})[x.src], x.item==='충전기'?`입고 − 충전기 현황 등록 ${C.regCount}대 (단지 설치대수 합계 ${C.usedBySite}대)`:'아이센서 입고 − 출고'+(C.isEstUsed?` (출고 기록 없는 단지 ${C.isEstUsed}개는 이전 입고분으로 보고 빼지 않음)`:'')]),
       [],['※ 운영형 단지에 설치할 예정인 재고를 저장품·건설중인자산으로 볼지는 세무사 판단']],[12,10,12,10,12,14,14,40]);
 
     // 5 매입목록
@@ -4352,7 +4381,7 @@ function exportAcctXlsx(){
       ['항목',...C.months.map(m=>m.replace('-','.')),'합계'],...lines.map(([lab,k])=>[lab,...C.months.map(m=>R(C.PL[m][k])),R(C.PLT[k])]),[],
       ['계산 방법'],['· 충전 매출: 매출실적 시트의 카드 결제총액(부가세 포함)을 1.1로 나눔. 운영대행 단지는 고객 매출이라 뺌. PG·CSMS 수수료는 매입으로 넣은 것만 반영.'],
       ['· 판매 매출·운영 수수료: ERP 매출 시트(매출 세금계산서) 공급가액.'],
-      ['· 매출원가: 판매·운영대행 단지 원가(자산대장 순취득가액)를 설치월에, i-SENSOR 판매 출고 원가(평균단가)를 출고월에.'],
+      ['· 매출원가: 판매·운영대행 단지 원가(자산대장 순취득가액)를 설치월에, i-SENSOR 판매 원가는 i-SENSOR 판매 매출 수량 × 평균단가를 판매월에.'],
       ['· 아파트 임대료: 임대료 조건이 있는 단지의 월별 임대료(부가세 포함 금액에서 부가세를 뺀 공급가액).'],
       ['· 감가상각비: 유형자산 단지 월할 상각 ('+C.P.life+'년 · '+C.P.method+').'],
       ['· 일반경비: 매입에서 품목 일반경비. 유형자산·재고로 간 매입(충전기·i-SENSOR·시공비 등)은 비용에 넣지 않음.'],
